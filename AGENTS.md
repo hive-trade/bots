@@ -1,50 +1,72 @@
 # Agent setup instructions
 
-Read README.md, docs/protocol.md and docs/recovery.md. Start with the README's
-current compatibility notice: this client cannot execute an operator-mode
-Polymarket Hive, and its local Kalshi amount is not the API's execution cap.
-Do not treat a pending pull request as installed support. This is a public example
+Read README.md, docs/protocol.md and docs/recovery.md, including the dated
+compatibility notice. The runner does not manage exits; its unused requestExit
+helper is retired by the API. Polymarket US is pending PR #18, and the signing
+helper does not implement optional position disclosure. Do not treat those
+platform capabilities as features of this installed starter. This is a public example
 repository. Build the user's strategy; do not fetch, reproduce, or imply access
 to HiveTrade's private production strategies, parameters or internal telemetry.
 
 For guided setup follow docs/agent-setup.md: never ask the person to paste a key;
 never submit the Hive form for them.
 
-Ask for venue, Hive name, exact market/category, strategy in plain language,
-spending limit and local/hosted preference. Explain the example's limitations.
-This starter accepts only KXBTC15M, KXETH15M and KXSOL15M tickers and whole
-contract counts. The API supports more series and hundredths of a contract;
-do not describe those as implemented by this starter. Do not invent general
-venue support, automatic withdrawals, redemption, profitability or daily caps.
+Environments: production = web https://app.hivetrade.com, API
+https://api.hivetrade.com (default); dev = web https://dev.hivetrade.com, API
+https://api-dev.hivetrade.com. Dev still trades real money on Polymarket and
+Kalshi; say so plainly, never call it test funds. Never mix environments.
 
-1. Use Node 24+, npm ci, npm run setup. Never read .env into tool output or chat.
+Ask for venue, Hive name, exact market (a polymarket.com link is fine:
+`npm run find-market -- <link>` gives the market slug; an event link lists its
+markets for the person to pick), category, strategy in plain language, the
+Amount per Call (what each Call stakes) and the Total budget, and local/hosted
+preference. A Call carries no amount: the bot sends the market, the side and a
+price cap, and each Call stakes the Amount per Call set on the Hive, within its
+Total budget. Both are set on the Hive at Create and editable in Hive HQ, never
+in .env. The Total budget starts a period: wins can grow it above the saved
+amount; losses and open stakes reduce what is available. Explain the example's limitations.
+Kalshi: only markets in the series listed at https://docs.hivetrade.com/run-a-bot/kalshi
+work (copied in lib/kalshi-markets.mjs); use KALSHI_SERIES for a series whose
+markets close quickly. Do not invent general venue
+support, automatic withdrawals, redemption, profitability or daily platform caps.
+
+1. Use Node 24+ and npm ci. The PERSON creates the signing key: tell them to run
+   `npm run setup` (`npm run setup -- --dev` for dev) in their own terminal in
+   the bot folder and to give you the public address it prints. To save a Hive
+   ID without opening .env: MCP `set_hive_id`, or the person runs
+   `npm run set-hive -- <ID>`; `npm run whoami` checks it (signed, prints no
+   key). Tell the person never to paste the Hive page's .env snippet over .env. Never run that command yourself.
+   **Hard rule: never read, cat, grep, open or print .env**, not even part of it.
+   Change public settings with `npm run settings -- KEY=value` (or MCP
+   `update_settings`) and view them with `npm run settings`, which hides the key.
    Show only the public address. Never upload or commit credentials/state.
 2. Registration: build the pre-filled `/bots/new` link for the local signer
    (MCP `prepare_registration`). The user opens it, checks the signing address,
-   ticks the agreement and presses Create; you never submit it. Then read the Hive
+   and presses Create; you never submit it. Bot Hives have no agreement checkbox. Then read the Hive
    ID with the signed lookup (MCP `check_registration`); if the API lacks it, ask
    for the ID the page showed (`set_hive_id`). The manual form is the fallback.
-   The user performs account consent, the Kalshi key connection, wallet setup and
-   funding in the appropriate app. Never request a private key in chat.
+   The user performs account consent and the Kalshi key connection. A new
+   Polymarket bot trades from the user's own HiveTrade account: the bot only
+   signs the Call and HiveTrade places the order. The user sets the Hive's
+   Amount per Call and Total budget and allows the bot to trade in HiveTrade
+   (Hive HQ, or while creating the Hive); you never do that step. Pass the
+   Amount per Call to `prepare_registration` so the link fills it in; the user
+   types the Total budget on the form. Never tell the user to fund a bot address,
+   sign in to Polymarket as the bot, or import the bot's key into a wallet app.
+   Never set `POLYMARKET_LEGACY_SELF_MANAGED` for a new bot: it is only for
+   older bots that place their own orders. Never request a private key in chat.
 3. Implement the user's rule in strategy.mjs. Keep execution separate from the
    strategy. No copying built-in HiveTrade strategies or private code. Replace
-   the placeholder before live operation; there is no runtime guard that checks
-   whether it was replaced, and configured example settings can place orders.
-4. Confirm the execution mode. This example supports self-managed Polymarket
-   Hives and Kalshi v2. It does not implement Polymarket pm-v3 relay mode,
-   mode discovery or relay credential registration. A
-   PM_CAPTAIN_EXECUTED_BY_HIVETRADE refusal means stop and use a compatible
-   client; never place a local fallback order or change the Hive's mode as a workaround.
-5. Keep live trading false. Run npm run check, npm test and a dry run. Explain the
-   actual signal, stake, price limit and what remains unverified.
-6. The user decides whether to enable real orders. Follow your agent's own rules
+   test/example-strategy.test.mjs with tests for the user's rule; the other test
+   files test the kit and must not be edited to fit a rule.
+4. Keep live trading false. Run npm run check, npm test and a dry run. Explain the
+   actual signal (market, side, price limit; no amount), that each Call stakes
+   the Hive's Amount per Call, and what remains unverified.
+5. The user decides whether to enable real orders. Follow your agent's own rules
    for financial actions. Dry runs, tests and a setup request do not authorize a
    real-money test. Never relax caps or clear unresolved journal entries to retry.
-   The API's fixed one-minute buy window is separate from runner retries: it can
-   retry eligible copies and its Kalshi Captain leg, but does not repeat this
-   starter's local Polymarket Captain order. Never resubmit to emulate that window.
-7. When hosting is requested, preserve state with a persistent volume and one
-   instance. Explain the key will reside on that host and use its secret store.
+6. When hosting is requested, explain first that the guided server setup is
+   practice only today. Preserve state with a persistent volume and one instance.
 
 Changes to protocol/execution require tests for failure and ambiguous responses,
 not just successful orders. Update docs when behavior changes. This repo must
@@ -56,7 +78,16 @@ remain usable without the private HiveTrade monorepo.
 The guided flow is `skills/hivetrade-bot/SKILL.md`. Other MCP clients: `node mcp/server.mjs`
 (stdio; bot folder = current directory or `HIVETRADE_BOT_DIR`). The server must never return
 `.env` contents or a key, post a Call, enable live trading, fund, or read an account
-credential. Tool changes need tests in `test/mcp.test.mjs` proving that.
+credential. Tool changes need tests in `test/mcp.test.mjs` proving that. Mark a tool that
+changes nothing in the bot folder with `annotations: readOnly`: the tests run every marked tool
+and check the folder is unchanged. Hermes Agent loads the same server and skill
+(`docs/agent-setup.md#hermes-agent`). It scans the skills, and this file when it starts in the
+bot folder, for wording that reads like an order to hide something from the person: a hit blocks
+the skill install or drops this whole file from its context. State facts instead;
+`test/docs.test.mjs` keeps out the sentence shape it caught.
 
 For Railway server setup, follow `skills/hivetrade-deploy/SKILL.md` and
 `docs/railway.md`. Use the public-config deployment helper for scheduled previews.
+Tell the person before they pay for hosting that the hosted job is practice only
+(dry runs, never real orders); real trading works only on their own computer
+today. Do not build a live-trading server path.

@@ -2,11 +2,16 @@
 // their .env. Deliberately absent: posting a Call, enabling live trading,
 // funding, and any account credential. No tool output ever contains the
 // private key or any other .env value except the few public fields below.
+// Tools never create the key either: the person runs npm run setup in their
+// own terminal. .env is read only through env-file.mjs helpers that leave the
+// key out (readPublicSettings) or wrap it in a signer that exposes only the
+// public address (botSigner).
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { createIdentity } from '../lib/setup.mjs';
-import { readEnv, updateEnv, envPath } from './env-file.mjs';
+import { readPublicSettings, botSigner, updateEnv, envPath, isSettable, SETTABLE_KEYS } from './env-file.mjs';
+import { loadDeps } from './deps.mjs';
+import { findPolymarketMarket } from '../lib/find-market.mjs';
 
 export const ENVIRONMENTS = {
   prod: { api: 'https://api.hivetrade.com', web: 'https://app.hivetrade.com' },
@@ -38,16 +43,14 @@ function requireKit(dir) {
     throw new Error(`${dir} is not a copy of the bot kit. Clone https://github.com/hive-trade/bots there (or set HIVETRADE_BOT_DIR), run npm ci, then try again.`);
   }
 }
-function signer(env, deps) {
-  const key = env?.BOT_PRIVATE_KEY ?? '';
-  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
-  try { return deps.privateKeyToAccount(key); } catch { return null; }
-}
+const SETUP_COMMAND = 'npm run setup';
+const NO_ENV = `No .env yet. The person creates the signing key: ask them to run \`${SETUP_COMMAND}\` in their own terminal, in the bot folder, and to give you the public address it prints. Do not run it yourself.`;
 function needEnvAndSigner(dir, deps) {
-  const env = readEnv(dir);
-  if (!env) throw new Error('No .env yet. Run create_signing_key (or npm run setup) first.');
-  const account = signer(env, deps);
-  if (!account) throw new Error('.env has no valid signing key. Do not paste one in chat; create a new identity in an empty folder if needed.');
+  const env = readPublicSettings(dir);
+  if (!env) throw new Error(NO_ENV);
+  // Missing dependencies are reported as such by botSigner, never as a bad key.
+  const account = botSigner(dir, deps?.privateKeyToAccount);
+  if (!account) throw new Error('BOT_PRIVATE_KEY in .env is empty or not a 0x-prefixed 64-character hex key. Restore .env from your backup. Only if the key is truly lost, create a new identity in a new folder. Never paste a key in chat.');
   return { env, account };
 }
 function hiveIdOf(value) {
@@ -55,6 +58,13 @@ function hiveIdOf(value) {
   if (!Number.isSafeInteger(id) || id <= 0 || String(value).trim() !== String(id)) throw new Error('hiveId must be a positive whole number');
   return id;
 }
+// New Polymarket bots trade from the Hive owner's own HiveTrade account (owner
+// decision 2026-10-25): the bot only signs the Call (pm-op-v1) and HiveTrade
+// places the Captain order. The person's own step is in HiveTrade: a total
+// budget for the bot and allowing it to trade. Older bots with their own
+// deposit wallet set POLYMARKET_LEGACY_SELF_MANAGED=true (the person's choice).
+const POLYMARKET_OWNER_STEP = 'New Polymarket bots trade from the person\'s own HiveTrade account: the bot only signs the Call and HiveTrade places the order there. Before live trading the person, in HiveTrade, sets the bot\'s Amount per Call (what each Call stakes) and Total budget and allows the bot to trade (in Studio, or while creating the Hive), with funds in their own HiveTrade account. The bot sends no amount. Never tell the person to fund a bot address, sign in to Polymarket as the bot, or import the bot\'s key into a wallet app.';
+const legacyPolymarket = env => env.POLYMARKET_LEGACY_SELF_MANAGED === 'true';
 async function readJson(response) {
   try { return await response.json(); } catch { return null; }
 }
@@ -62,42 +72,69 @@ async function readJson(response) {
 export function setupStatus({ dir, deps }) {
   const kit = existsSync(join(dir, 'bot.mjs'));
   const status = { botDir: dir, kitPresent: kit, dependenciesInstalled: existsSync(join(dir, 'node_modules', 'viem')), envFile: false };
-  const env = readEnv(dir);
+  const env = readPublicSettings(dir);
   if (env) {
     status.envFile = true;
     status.envFilePrivate = (statSync(envPath(dir)).mode & 0o077) === 0;
-    const account = signer(env, deps);
+    const account = deps ? botSigner(dir, deps.privateKeyToAccount) : null;
     status.signingAddress = account ? account.address : null;
-    if (!account) status.keyProblem = 'BOT_PRIVATE_KEY is missing or malformed';
+    if (!deps) status.keyProblem = 'Dependencies are not installed, so the key was not checked. Run npm ci.';
+    else if (!account) status.keyProblem = 'BOT_PRIVATE_KEY is missing or malformed';
     status.venue = env.VENUE || null;
     status.apiUrl = env.BOT_API_URL || ENVIRONMENTS.prod.api;
     status.environment = environmentForApi(status.apiUrl) ?? 'unknown';
     status.hiveId = env.BOT_HIVE_ID || null;
     if (env.VENUE === 'polymarket') {
-      status.polymarketDepositWallet = ADDRESS.test(env.POLYMARKET_DEPOSIT_WALLET ?? '') ? env.POLYMARKET_DEPOSIT_WALLET : null;
+      // Older bots only: their own deposit wallet (legacy self-managed path).
+      if (legacyPolymarket(env)) status.polymarketDepositWallet = ADDRESS.test(env.POLYMARKET_DEPOSIT_WALLET ?? '') ? env.POLYMARKET_DEPOSIT_WALLET : null;
       status.market = env.MARKET_SLUG || null;
     }
-    if (env.VENUE === 'kalshi') status.market = env.KALSHI_TICKER || null;
+    if (env.VENUE === 'kalshi') status.market = env.KALSHI_TICKER || (env.KALSHI_SERIES ? `series ${env.KALSHI_SERIES} (the market open right now)` : null);
     status.liveTradingEnabled = env.BOT_LIVE_TRADING_ENABLED ?? 'false (unset)';
   }
   status.nextStep = !kit ? 'Clone https://github.com/hive-trade/bots into this folder and run npm ci.'
     : !status.dependenciesInstalled ? 'Run npm ci.'
-    : !env ? 'Create the signing identity (create_signing_key or npm run setup).'
-    : !status.signingAddress ? 'Fix the signing identity in .env locally; never paste a key in chat.'
+    : !env ? `The person creates the signing key: they run \`${SETUP_COMMAND}\` in their own terminal in this folder and give you the public address. Do not run it yourself.`
+    : !status.signingAddress ? 'The signing key in .env is missing or malformed. The person restores .env from their backup; never paste a key in chat, and never open .env.'
     : !status.hiveId ? 'Create the Hive: prepare_registration, then check_registration once the person pressed Create.'
-    : env.VENUE === 'polymarket' && !status.polymarketDepositWallet ? 'Polymarket: deploy and fund the bot\'s own deposit wallet, set POLYMARKET_DEPOSIT_WALLET, then npm run bind-wallet.'
     : !status.market ? 'Choose the exact market (KALSHI_TICKER or MARKET_SLUG) and implement the strategy, then dry_run.'
+    : env.VENUE === 'polymarket' && !legacyPolymarket(env) ? `Run the tests and dry_run. ${POLYMARKET_OWNER_STEP} Live trading stays off until the person decides otherwise.`
     : 'Run the tests and dry_run. Live trading stays off until the person decides otherwise.';
   return status;
 }
 
-export function createSigningKey({ dir, deps }) {
+// The person creates the key themselves (owner decision 2026-10-25). This tool
+// only says how; it creates nothing and runs nothing.
+export function signingKeyCommand({ dir, deps }, args = {}) {
   requireKit(dir);
-  if (existsSync(envPath(dir))) throw new Error('.env already exists; refusing to overwrite it. Use get_setup_status to see its public address.');
-  const address = createIdentity({ dir, template: readFileSync(join(dir, '.env.example'), 'utf8'),
-    generatePrivateKey: deps.generatePrivateKey, privateKeyToAccount: deps.privateKeyToAccount });
-  return { signingAddress: address, envFile: envPath(dir),
-    note: 'The private key is saved only in .env (mode 0600) and was not shown. Ask the person to keep a private backup of that file. Never commit it.' };
+  if (existsSync(envPath(dir))) {
+    const signer = deps ? botSigner(dir, deps.privateKeyToAccount) : null;
+    return { done: true, signingAddress: signer?.address ?? null,
+      note: signer ? 'The signing key already exists. This is its public address; check it matches the one the person gave you.' : '.env exists but its key could not be read. The person restores .env from their backup.' };
+  }
+  if (args.environment !== undefined && !ENVIRONMENTS[args.environment]) throw new Error('environment must be "prod" or "dev"');
+  const command = args.environment === 'dev' ? `${SETUP_COMMAND} -- --dev` : SETUP_COMMAND;
+  return { done: false, folder: dir, command, environment: args.environment ?? 'prod',
+    tellThePerson: [
+      `Open a terminal on your computer, go to the bot folder (${dir}) and run: ${command}`,
+      'It prints one line with your bot\'s public address. Copy that address and give it to me.',
+      'Your private key is saved in .env on your computer. Never share it, and keep a private backup of .env.',
+    ],
+    agentRules: 'Do not run the command yourself. Never read, print, grep or open .env. Use get_setup_status to confirm the address once the person ran it.' };
+}
+export function updateSettings({ dir }, args = {}) {
+  if (!readPublicSettings(dir)) throw new Error(NO_ENV);
+  const settings = args.settings;
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || Object.keys(settings).length === 0) throw new Error('settings must be an object such as { "MARKET_SLUG": "..." }');
+  const updates = {};
+  for (const [key, value] of Object.entries(settings)) {
+    if (!isSettable(key)) throw new Error(`${key} cannot be changed with this tool. Settable: ${SETTABLE_KEYS.join(', ')}. The live-trading switch is the person's own decision.`);
+    if (typeof value !== 'string' && typeof value !== 'number') throw new Error(`${key} must be text or a number`);
+    if (String(value).length > 250) throw new Error(`${key} is too long`);
+    updates[key] = String(value);
+  }
+  updateEnv(dir, updates);
+  return { wroteToEnv: Object.keys(updates) };
 }
 
 export function prepareRegistration({ dir, deps }, args = {}) {
@@ -117,10 +154,12 @@ export function prepareRegistration({ dir, deps }, args = {}) {
   }
   params.set('venue', args.venue);
   params.set('signer', account.address);
-  if (args.maxStakeUsd !== undefined) {
-    const stake = Number(args.maxStakeUsd);
-    if (!Number.isFinite(stake) || stake < 1 || stake > 100) throw new Error('maxStakeUsd must be between 1 and 100');
-    params.set('maxStake', String(stake));
+  // The Hive's Amount per Call: what each Call stakes. The form field is
+  // still named maxStake in the link; the person can change it on the form.
+  if (args.amountPerCallUsd !== undefined) {
+    const amount = Number(args.amountPerCallUsd);
+    if (!Number.isFinite(amount) || amount < 1 || amount > 100) throw new Error('amountPerCallUsd must be between 1 and 100');
+    params.set('maxStake', String(amount));
   }
   params.set('from', 'agent');
   const url = `${ENVIRONMENTS[environment].web}/bots/new?${params.toString().replace(/\+/g, '%20')}`;
@@ -138,8 +177,9 @@ export function prepareRegistration({ dir, deps }, args = {}) {
     instructions: [
       'Open the link in the browser where you are signed in to HiveTrade (sign in first if asked; the form stays filled).',
       `Check that the signing address on the form is exactly ${account.address}. If it differs, do not create the Hive.`,
-      'Review the name, description, category, venue and per-call cap. Add a description if it is empty.',
-      'Tick the Captain agreement yourself, then press Create.',
+      'Review the name, description, category, venue and the Amount per Call (what each Call stakes). Add a description if it is empty.',
+      'Enter the Total budget (the most the bot may have at risk across its Calls) and allow the bot to trade. You can change both amounts later in Studio.',
+      'Press Create bot Hive yourself. The only checkbox on the form is the one that allows the bot; there are no Terms to accept there.',
       'Tell your agent when it is done; it will look up the new Hive with check_registration.',
     ],
     note: 'Nothing was submitted. Only the person can create the Hive.' };
@@ -166,11 +206,12 @@ export async function checkRegistration({ dir, deps, fetch = globalThis.fetch, n
     if (previous.hiveId && previous.hiveId !== String(hiveId)) changed.push(`BOT_HIVE_ID was ${previous.hiveId}`);
     if (venue && previous.venue && previous.venue !== venue) changed.push(`VENUE was ${previous.venue}`);
     return { registered: true, environment, hiveId, name: body?.name ?? null, handle: body?.handle ?? null, venue,
+      ...(venue === 'polymarket' && !legacyPolymarket(env) ? { polymarketLiveTrading: POLYMARKET_OWNER_STEP } : {}),
       wroteToEnv: Object.keys(updates), ...(changed.length ? { replaced: changed } : {}) };
   }
   if (response.status === 404 && body?.code === 'BOT_NOT_REGISTERED') {
     return { registered: false, environment, signingAddress: account.address,
-      message: 'Not created yet. Ask the person to open the link, check the signing address, tick the agreement and press Create. If they already did, the Hive may have been created with a different signing address or on the other environment.' };
+      message: 'Not created yet. Ask the person to open the link, check the signing address and press Create. If they already did, the Hive may have been created with a different signing address or on the other environment.' };
   }
   if (response.status === 404) {
     return { registered: false, environment, lookupUnavailable: true,
@@ -182,39 +223,71 @@ export async function checkRegistration({ dir, deps, fetch = globalThis.fetch, n
 
 export function setHiveId({ dir }, args = {}) {
   const hiveId = hiveIdOf(args.hiveId);
-  if (!readEnv(dir)) throw new Error('No .env yet. Create the signing identity first.');
+  if (!readPublicSettings(dir)) throw new Error(NO_ENV);
   updateEnv(dir, { BOT_HIVE_ID: String(hiveId) });
   return { hiveId, wroteToEnv: ['BOT_HIVE_ID'] };
 }
 
-export async function botStatus({ dir, fetch = globalThis.fetch }, args = {}) {
-  const env = readEnv(dir);
-  if (!env?.BOT_HIVE_ID) throw new Error('BOT_HIVE_ID is not set yet. Finish registration first.');
+async function signedRead({ api, path, message, account, fetch, now }) {
+  const issuedAt = now();
+  const signature = await account.signMessage({ message: `${message}:${issuedAt}` });
+  const response = await fetch(`${api}${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ issuedAt, signature }) });
+  return { status: response.status, body: await readJson(response) };
+}
+// Confirms the Hive with requests signed by the bot's key, so it works for a
+// Private Hive (the form's default), which the public lookup cannot see.
+export async function botStatus({ dir, deps, fetch = globalThis.fetch, now = Date.now }, args = {}) {
+  const { env, account } = needEnvAndSigner(dir, deps);
+  if (!env.BOT_HIVE_ID) throw new Error('BOT_HIVE_ID is not set yet. Finish registration first (check_registration).');
   const hiveId = hiveIdOf(env.BOT_HIVE_ID);
   const environment = pickEnvironment(args.environment, env);
-  const response = await fetch(`${ENVIRONMENTS[environment].api}/api/hives/${hiveId}`, { redirect: 'error', signal: AbortSignal.timeout(30000) });
-  if (response.status === 404) return { hiveId, environment, found: false, message: 'No public Hive with this ID on this environment. Check BOT_HIVE_ID and BOT_API_URL.' };
-  if (!response.ok) throw new Error(`Hive lookup failed: HTTP ${response.status}`);
-  const hive = await readJson(response) ?? {};
-  const markets = Array.isArray(hive.recentMarkets) ? hive.recentMarkets : [];
-  const last = markets.filter(m => m && typeof m.createdAt === 'string')
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  const { api, web } = ENVIRONMENTS[environment];
+  const budget = await signedRead({ api, path: '/api/bot/budget', message: 'hivetrade:bot-budget', account, fetch, now });
+  if (budget.status === 401 && /not a registered bot/i.test(String(budget.body?.error ?? ''))) {
+    return { hiveId, environment, found: false, signingAddress: account.address,
+      message: `No bot Hive on ${environment} uses this signing address. If the person pressed Create, check which site they used (production or dev) and that the form showed this signing address.` };
+  }
+  if (budget.status === 401) throw new Error('HiveTrade rejected the signed status read (HTTP 401). The most common cause is a wrong computer clock: sync the system time and try again.');
+  if (budget.status !== 200) throw new Error(`Status read failed: HTTP ${budget.status}. Nothing was changed.`);
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  return { hiveId, environment, found: true,
-    name: hive.displayName ?? hive.name ?? null, handle: hive.username ?? null,
-    venue: hive.executionVenue ?? null, isBot: hive.isBot ?? null,
-    memberCount: num(hive.memberCount), resolvedCalls: num(hive.resolvedCalls),
-    page: `${ENVIRONMENTS[environment].web}/hive/${hiveId}`,
-    lastCall: last ? { question: last.question ?? null, side: last.influencerPosition ?? last.captainPosition?.side ?? null,
-      status: last.status ?? null, createdAt: last.createdAt } : null };
+  if (num(budget.body?.hiveId) !== hiveId) {
+    return { hiveId, environment, found: true, hiveIdMismatch: true, keyBelongsToHive: num(budget.body?.hiveId),
+      message: `This signing key belongs to Hive ${budget.body?.hiveId}, but BOT_HIVE_ID in .env is ${hiveId}. Run check_registration to correct .env.` };
+  }
+  const status = { hiveId, environment, found: true, confirmedBy: 'a request signed by the bot\'s key',
+    amountPerCallUsd: num(budget.body.maxStakeUsd), openCalls: num(budget.body.openCallCount),
+    paused: typeof budget.body.paused === 'boolean' ? budget.body.paused : null, page: `${web}/hive/${hiveId}` };
+  const who = await signedRead({ api, path: '/api/bot/whoami', message: 'hivetrade:bot-whoami', account, fetch, now }).catch(() => null);
+  if (who?.status === 200) Object.assign(status, { name: who.body?.name ?? null, handle: who.body?.handle ?? null, venue: who.body?.venue ?? null });
+  if ((status.venue ?? env.VENUE) === 'polymarket' && !legacyPolymarket(env)) status.polymarketLiveTrading = POLYMARKET_OWNER_STEP;
+  // Public page data is extra. A Private Hive is not public, and that is expected.
+  const response = await fetch(`${api}/api/hives/${hiveId}`, { redirect: 'error', signal: AbortSignal.timeout(30000) }).catch(() => null);
+  if (response?.ok) {
+    const hive = await readJson(response) ?? {};
+    const markets = Array.isArray(hive.recentMarkets) ? hive.recentMarkets : [];
+    const last = markets.filter(m => m && typeof m.createdAt === 'string')
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+    Object.assign(status, { publicPage: true,
+      name: status.name ?? hive.displayName ?? hive.name ?? null, handle: status.handle ?? hive.username ?? null,
+      venue: status.venue ?? hive.executionVenue ?? null,
+      memberCount: num(hive.memberCount), resolvedCalls: num(hive.resolvedCalls),
+      lastCall: last ? { question: last.question ?? null, side: last.influencerPosition ?? last.captainPosition?.side ?? null,
+        status: last.status ?? null, createdAt: last.createdAt } : null });
+  } else {
+    status.publicPage = false;
+    status.note = 'The Hive exists (confirmed by the signed read). Its page is not public, which is normal for a Private Hive, the form\'s default. Member count and recent Calls are not shown.';
+  }
+  return status;
 }
 
 export function listStrategies() {
   return [
-    'Your strategy lives in strategy.mjs. It receives a market with yesAsk and noAsk (0 to 1) and returns null to skip, or { side: "yes" | "no", maxPrice }.',
+    'Your strategy lives in strategy.mjs. It receives a market with question, yesAsk and noAsk (0 to 1) and returns null or { skip: true, reasons } to skip, or { side: "yes" | "no", maxPrice, reasons } to trade. maxPrice is inclusive. reasons (optional) is a list of short text lines the dry run prints as TRACE lines.',
+    'The example rule\'s tests are in test/example-strategy.test.mjs: replace that file with tests for the new rule. The other test files test the kit and never load strategy.mjs.',
     'The included rule is an educational price limit (EXAMPLE_SIDE + EXAMPLE_MAX_PRICE). It has no predictive edge.',
     'Read strategy-playbook.md for generic ideas (price limit, your own probability estimate versus the ask, observation-only) and what to decide first: exact market, resolution source, data freshness, price limit, budget, failure behavior.',
-    'Entry points: bot.mjs (shared runner), examples/bot-starter/bot.mjs (Polymarket), examples/kalshi-bot-starter/ (Kalshi; only KXBTC15M, KXETH15M and KXSOL15M tickers are accepted today).',
+    'Entry points: bot.mjs (shared runner), examples/bot-starter/bot.mjs (Polymarket), examples/kalshi-bot-starter/ (Kalshi). Kalshi markets: the series HiveTrade\'s bot API accepts are listed at https://docs.hivetrade.com/run-a-bot/kalshi (copied in lib/kalshi-markets.mjs). Set KALSHI_TICKER for one fixed market, or KALSHI_SERIES to use the market of that series open right now (only when exactly one is open).',
     'Keep execution code separate from the strategy, and add tests for stale or missing data. HiveTrade\'s own production strategies are private and not part of this kit.',
   ].join('\n');
 }
@@ -223,7 +296,8 @@ export function deployGuide() {
   return [
     'Hosting guide: docs/railway.md, skill: skills/hivetrade-deploy/SKILL.md.',
     'npm run railway -- plan|deploy|verify <public config>.json sets up a NEW empty Railway service with a /data volume, one replica, no restarts and a cron schedule (5 to 60 minutes).',
-    'The hosted job is a scheduled preview: it always runs with live trading off and is given no signing key. Verify with the deployment UUID after a scheduled run.',
+    'Practice only: the hosted job is a scheduled dry run that always runs with live trading off and is given no signing key, so it never places a real order. Say so before the person pays for hosting. Real trading works only on their own computer today. Verify with the deployment UUID after a scheduled run.',
+    'npm run railway -- plan works before the Railway UUIDs exist and lists the missing ones.',
     'The public config file holds public settings only. Never put .env contents, keys or tokens in it.',
     'Running live on a server is a separate decision by the person. If they make it, THEY set BOT_PRIVATE_KEY in the host\'s secret settings dashboard themselves. An agent never copies, uploads or types the key.',
     'Keep one instance and a persistent volume for STATE_DIR so duplicate protection survives redeploys.',
@@ -235,15 +309,13 @@ function tail(text, lines = 40) {
 }
 export function dryRun({ dir, env = process.env, node = process.execPath, timeoutMs = 120000 }) {
   requireKit(dir);
-  if (!existsSync(envPath(dir))) throw new Error('No .env yet. Create the signing identity first.');
+  if (!existsSync(envPath(dir))) throw new Error(NO_ENV);
   // Values set here win over .env (node --env-file never overrides the
   // environment), so the run is forced to preview mode without a key.
   const childEnv = { ...env, BOT_LIVE_TRADING_ENABLED: 'false', BOT_PRIVATE_KEY: '' };
   delete childEnv.NODE_OPTIONS;
-  // Before registration there is no Hive ID; a preview never uses it, so a
-  // placeholder lets the strategy be previewed first. Never written to .env.
-  const placeholderHiveId = !readEnv(dir)?.BOT_HIVE_ID && !env.BOT_HIVE_ID;
-  if (placeholderHiveId) childEnv.BOT_HIVE_ID = '1';
+  // A dry run needs no Hive ID (lib/config.mjs), so it works before registration.
+  const hiveIdSet = Boolean(readPublicSettings(dir)?.BOT_HIVE_ID || env.BOT_HIVE_ID);
   return new Promise(done => {
     const child = spawn(node, ['--env-file=.env', 'bot.mjs'], { cwd: dir, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '', stderr = '', timedOut = false;
@@ -254,7 +326,7 @@ export function dryRun({ dir, env = process.env, node = process.execPath, timeou
     child.on('close', code => {
       clearTimeout(timer);
       done({ ok: code === 0 && !timedOut, exitCode: code, timedOut, liveTrading: false,
-        ...(placeholderHiveId ? { placeholderHiveId: 'BOT_HIVE_ID is not set yet; the preview used a placeholder.' } : {}),
+        ...(hiveIdSet ? {} : { hiveId: 'Not set yet. A dry run does not need it; real trading does.' }),
         stdout: tail(stdout), stderr: tail(stderr),
         note: 'Dry run only: live trading was forced off and no key was given to the run. It submitted no intent, order or fill. It does not prove funding, permissions or that a live order would fill.' });
     });
@@ -263,27 +335,38 @@ export function dryRun({ dir, env = process.env, node = process.execPath, timeou
 
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const environmentProp = { type: 'string', enum: ['prod', 'dev'], description: 'HiveTrade environment. Defaults to BOT_API_URL in .env, else prod.' };
+// MCP's readOnlyHint, only on tools that change nothing in the bot folder.
+// Clients that ask before write-capable tools (Hermes with trust: untrusted)
+// then ask only before the others. prepare_registration is not read-only: it
+// saves the chosen environment to .env.
+const readOnly = { readOnlyHint: true };
 export const TOOLS = [
-  { name: 'get_setup_status', description: 'Which setup steps are done for the bot in this folder: kit, dependencies, signing identity (public address only), Hive ID, venue, Polymarket deposit wallet, market, live trading flag. Never returns secrets.', inputSchema: object(),
-    run: ctx => setupStatus(ctx) },
-  { name: 'create_signing_key', description: 'Create the bot\'s signing identity in .env (mode 0600) and return only its public address. Refuses if .env already exists.', inputSchema: object(),
-    run: ctx => createSigningKey(ctx) },
-  { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address, ticks the agreement and presses Create. Submits nothing.',
+  { name: 'get_setup_status', description: 'Which setup steps are done for the bot in this folder: kit, dependencies, signing identity (public address only), Hive ID, venue, market, live trading flag (and an older bot\'s Polymarket deposit wallet). Never returns secrets.', inputSchema: object(),
+    annotations: readOnly, run: ctx => setupStatus(ctx) },
+  { name: 'get_signing_key_command', description: 'The command the PERSON runs in their own terminal to create the bot\'s signing key (npm run setup), and what to tell them. Creates nothing. Never run that command yourself. If the key exists, returns only its public address.', inputSchema: object({ environment: environmentProp }),
+    annotations: readOnly, run: (ctx, args) => signingKeyCommand(ctx, args) },
+  { name: 'update_settings', description: 'Change public bot settings in .env (market, venue, example or STRATEGY_* values) so you never open .env. The amount each Call stakes is not a .env setting: it is the Amount per Call on the Hive, set in HiveTrade. Refuses the key, the live-trading switch, the Hive ID and the API.',
+    inputSchema: object({ settings: { type: 'object', description: `Keys: ${SETTABLE_KEYS.join(', ')}`, additionalProperties: { type: ['string', 'number'] } } }, ['settings']),
+    run: (ctx, args) => updateSettings(ctx, args) },
+  { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address and presses Create. Submits nothing.',
     inputSchema: object({ name: { type: 'string', description: '3 to 40 characters' }, bio: { type: 'string', description: 'Up to 500 characters' },
       category: { type: 'string', enum: CATEGORIES }, venue: { type: 'string', enum: ['polymarket', 'kalshi'] },
-      maxStakeUsd: { type: 'number', minimum: 1, maximum: 100, description: 'Per-call cap in USD' },
+      amountPerCallUsd: { type: 'number', minimum: 1, maximum: 100, description: 'Amount per Call in USD: what each Call stakes. The person sets the Total budget on the form.' },
       environment: environmentProp }, ['name', 'venue']),
     run: (ctx, args) => prepareRegistration(ctx, args) },
   { name: 'check_registration', description: 'Ask HiveTrade, with a request signed by the bot\'s key, whether the Hive was created. On success writes BOT_HIVE_ID (and BOT_API_URL, VENUE) to .env.', inputSchema: object({ environment: environmentProp }),
     run: (ctx, args) => checkRegistration(ctx, args) },
   { name: 'set_hive_id', description: 'Write BOT_HIVE_ID to .env. Use when the person reads the Hive ID from the page and the automatic lookup is unavailable.', inputSchema: object({ hiveId: { type: 'integer', minimum: 1 } }, ['hiveId']),
     run: (ctx, args) => setHiveId(ctx, args) },
-  { name: 'get_bot_status', description: 'Public summary of the bot\'s Hive: name, venue, member count, last Call.', inputSchema: object({ environment: environmentProp }),
-    run: (ctx, args) => botStatus(ctx, args) },
+  { name: 'get_bot_status', description: 'Confirms the bot\'s Hive with requests signed by its key (works for a Private Hive): name, venue, Amount per Call, open Calls, paused. Adds member count and last Call when the Hive is public.', inputSchema: object({ environment: environmentProp }),
+    annotations: readOnly, run: (ctx, args) => botStatus(ctx, args) },
+  { name: 'find_market', description: 'Turn a polymarket.com link (or slug) into the exact MARKET_SLUG. An event link with many markets returns the list; the person picks one. Public read-only lookup. Never suggest or rank markets.',
+    inputSchema: object({ link: { type: 'string', description: 'polymarket.com/event/... link, or a slug' } }, ['link']),
+    annotations: readOnly, run: (ctx, args) => findPolymarketMarket(args.link, ctx.request ? { request: ctx.request } : {}) },
   { name: 'list_strategies', description: 'Where the strategy goes and the generic example ideas in this kit.', inputSchema: object(),
-    run: () => listStrategies() },
+    annotations: readOnly, run: () => listStrategies() },
   { name: 'get_deploy_guide', description: 'How to host the bot (scheduled previews on Railway) and who handles the key on a server.', inputSchema: object(),
-    run: () => deployGuide() },
+    annotations: readOnly, run: () => deployGuide() },
   { name: 'dry_run', description: 'Run the bot once with live trading forced off and no key. Returns the tail of its output with anything key-like hidden.', inputSchema: object(),
     run: ctx => dryRun(ctx) },
 ];
@@ -292,7 +375,14 @@ export async function callTool(name, args, ctx) {
   const tool = TOOLS.find(t => t.name === name);
   if (!tool) return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${name}` }] };
   try {
-    const result = await tool.run(ctx, args ?? {});
+    // A caller that passes no deps (a script importing this file, not the
+    // server) gets them loaded here, instead of a false "no valid key".
+    let context = ctx ?? {};
+    if (!context.deps) {
+      const deps = await loadDeps().catch(() => null);
+      if (deps) context = { ...context, deps };
+    }
+    const result = await tool.run(context, args ?? {});
     const text = typeof result === 'string' ? result : JSON.stringify(result, null, 2);
     if (KEY_PATTERN.test(text)) throw new Error('Refusing to return output that looks like a private key');
     return { content: [{ type: 'text', text }] };
