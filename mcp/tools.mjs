@@ -306,10 +306,12 @@ export function deployGuide() {
   return [
     'Hosting guide: docs/railway.md, skill: skills/hivetrade-deploy/SKILL.md.',
     'npm run railway -- plan|deploy|verify <public config>.json sets up a NEW empty Railway service with a /data volume, one replica, no restarts and a cron schedule (5 to 60 minutes).',
-    'Practice only: the hosted job is a scheduled dry run that always runs with live trading off and is given no signing key, so it never places a real order. Say so before the person pays for hosting. Real trading works only on their own computer today. Verify with the deployment UUID after a scheduled run.',
+    'It starts as a scheduled dry run with live trading off and no signing key, so it never places a real order. Say so before the person pays for hosting. Verify with the deployment UUID after a scheduled run.',
+    'Live mode (npm run railway -- live <public config>.json, then verify): only after a verified dry run and the person\'s clear decision. THEY add BOT_PRIVATE_KEY and BOT_LIVE_TRADING_ENABLED=true to the service\'s variables in Railway\'s dashboard. Each run refuses to trade unless both are set, and verify reports them only as set / not set. The first live run is recorded in the journal (firstLiveRun: true). To switch back, they set BOT_LIVE_TRADING_ENABLED=false there.',
     'npm run railway -- plan works before the Railway UUIDs exist and lists the missing ones.',
     'The public config file holds public settings only. Never put .env contents, keys or tokens in it.',
-    'Running live on a server is a separate decision by the person. If they make it, THEY set BOT_PRIVATE_KEY in the host\'s secret settings dashboard themselves. An agent never copies, uploads or types the key.',
+    'An agent never asks for, copies, uploads, types, reads or sets the key or the live switch.',
+    'For a Kalshi bot that keeps running, set KALSHI_SERIES (not KALSHI_TICKER) so each run uses that series\' open market. The Hive\'s Total budget caps what the bot\'s Calls can have at risk together.',
     'Keep one instance and a persistent volume for STATE_DIR so duplicate protection survives redeploys.',
   ].join('\n');
 }

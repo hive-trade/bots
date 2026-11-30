@@ -4,12 +4,14 @@ Give your agent this repository and ask:
 
 > Follow skills/hivetrade-deploy/SKILL.md to deploy my example bot to a new Railway service. Use my existing Railway CLI login. Help me select the project, environment, market and schedule, then verify a hosted dry run.
 
-**This helper runs practice only: scheduled dry runs that never place a real
-order.** Live trading on a server is not available through the kit today.
-This helper sets up **scheduled previews**. It does not sign in to HiveTrade,
-transfer private keys or enable live trading. It contains no private HiveTrade
-strategy. A successful preview proves the example ran and could write to the
-attached volume; it does not prove trading profitability or live execution.
+**The helper starts with scheduled dry runs that never place a real order.**
+Once a dry run is verified, it can switch the same service to
+[live mode](#switch-to-live-mode): you put the bot's private key and the live
+switch in the service's variables in Railway's dashboard yourself, and the agent
+never sees either. The helper does not sign in to HiveTrade, transfer private keys
+or turn on live trading for you. It contains no private HiveTrade strategy. A
+successful preview proves the example ran and could write to the attached volume;
+it does not prove trading profitability or live execution.
 
 ## Prerequisites
 
@@ -26,8 +28,11 @@ attached volume; it does not prove trading profitability or live execution.
 
 Copy `deploy/railway.example.json` to a local JSON file and replace the placeholders.
 This file holds **public configuration only**, never `.env` contents or credentials.
-For Kalshi set `VENUE=kalshi` and `KALSHI_TICKER` to an open exact supported ticker;
-remove `MARKET_SLUG`. Values inside `variables` are strings.
+For Kalshi set `VENUE=kalshi` and remove `MARKET_SLUG`. A bot that keeps running
+on a schedule sets `KALSHI_SERIES` to a supported series (for example `KXBTC15M`)
+and leaves `KALSHI_TICKER` out: each run then uses that series' market open right
+now. `KALSHI_TICKER` names one exact market and stops working once it closes.
+Values inside `variables` are strings.
 
 ```sh
 npm run railway -- plan deploy/railway.local.json
@@ -42,9 +47,10 @@ Hive in HiveTrade, within its Total budget.
 
 Choose `intervalMinutes` from 5, 10, 15, 20, 30 or 60. Schedules run in UTC.
 Railway cron is approximate and can vary by minutes; it is unsuitable for precise
-market timing. The starter selects one **fixed market** and exits. It does not
-roll to the next market automatically. Once that market closes, choose another
-market or implement your own discovery logic before operating a continuing bot.
+market timing. With `KALSHI_SERIES` each run picks that series' open market, and
+the journal still allows one attempt per market. A Polymarket slug or a Kalshi
+ticker is one **fixed market**: once it closes, choose another market or add your
+own market selection before operating a continuing bot.
 The default strategy skips unless you configure `EXAMPLE_SIDE` and
 `EXAMPLE_MAX_PRICE`; a skip is a valid preview result.
 
@@ -83,14 +89,57 @@ For subsequent changes, manage that service directly in Railway with the same
 persistent volume and single-run constraints. Remove the service/volume yourself
 when you no longer need the preview to stop ongoing resource usage.
 
-## Moving beyond the preview
+Changing a variable to `true` on the preview service **does not enable
+trading**: the preview wrapper always overrides that flag. Live mode is a
+separate, deliberate step.
 
-This is the hosting setup step. It does not add live trading controls. Follow
-[the main README](../README.md) and [recovery rules](recovery.md) when separately
-implementing and authorizing live operation. Preserve the journal and lock, never
-run multiple instances, and never resolve an unknown trade outcome by restarting.
-Changing a variable to `true` on this generated preview service **does not enable
-trading**: its wrapper always overrides that flag.
+## Switch to live mode
+
+Live mode places real orders and triggers Member copies. Do it only once the dry
+run is verified and you intend to trade. Each Call stakes the Hive's Amount per
+Call, and the Hive's Total budget caps what the bot's Calls can have at risk
+together; check both in Hive HQ first.
+
+1. **You** open the service in Railway's dashboard, go to its **Variables**, and
+   add `BOT_PRIVATE_KEY` (the bot's private key, from the `.env` on your
+   computer) and `BOT_LIVE_TRADING_ENABLED` set to `true`. Apply the change when
+   Railway asks. Type the key only there: never into the config file, a chat with
+   your agent, Git or a Dockerfile. Your agent never asks for it.
+2. Your agent runs, with the same public config:
+
+   ```sh
+   npm run railway -- live deploy/railway.local.json
+   npm run railway -- verify deploy/railway.local.json DEPLOYMENT_UUID
+   ```
+
+`live` redeploys the service this helper set up (it refuses a service with no
+earlier deployment or no `/data` volume) with the live wrapper. It never reads,
+sets or prints either variable. On the server, each scheduled run checks that both
+are there:
+
+- `BOT_LIVE_TRADING_ENABLED` is not `true`: a dry run, with the key withheld.
+- It is `true` but `BOT_PRIVATE_KEY` is missing: the run is **refused** and
+  nothing runs.
+- Both are set: a live run. The first one is recorded in the journal on the
+  volume, and `verify` reports `firstLiveRun: true`.
+
+`verify` reports each variable only as `set` / `not set` (`true` / `not true` for
+the switch), never a value, plus the run's outcome (`no-trade`, `call-sent`,
+`call-skipped` or `stopped`) and the HiveTrade market ID of a Call. A sent Call
+is not a fill: check the Hive and the exchange. A `stopped` run blocks new
+attempts until you reconcile it with the [recovery rules](recovery.md); never
+delete the journal or restart around it. Keep one instance and the same volume.
+
+## Switch back to dry runs
+
+In Railway's dashboard, set `BOT_LIVE_TRADING_ENABLED` to `false` (or delete it)
+and apply the change. From the next scheduled run the bot only does dry runs, and
+`verify` reports `liveMode: off`. Delete `BOT_PRIVATE_KEY` from the variables too
+if the key should no longer sit on the host. The journal stays on the volume. To
+trade again, set the switch back to `true`.
+
+If the key may have leaked, pause the bot in Hive HQ and rotate its key there:
+anyone holding it can sign Calls that your Members copy, up to the Hive's budgets.
 
 References: [Railway cron jobs](https://docs.railway.com/cron-jobs),
 [CLI volumes](https://docs.railway.com/cli/volume),
