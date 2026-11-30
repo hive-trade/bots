@@ -28,6 +28,45 @@ Hive even when that Hive is Private, which the public `GET /api/hives/<id>` cann
 see. HTTP 401 with `signer is not a registered bot` means no Hive uses this
 signing address on that environment.
 
+## Pacing and limits
+
+Each Member who backs a Hive sets a **per-call budget** and a **Hive budget**.
+When the bot makes a Call, each Member's copy asks for their full per-call
+budget, capped by what is left of their Hive budget
+([how each copy is sized](https://docs.hivetrade.com/members/back-a-hive#how-each-copy-is-sized)).
+That amount leaves their Hive budget when the Call is made and stays out while
+the copy is open. It comes back when the copy ends: a sale returns its proceeds,
+a win its payout, a marketplace-cancelled market its stake. A loss returns
+nothing.
+
+So the number of open copies a Member can hold in the Hive is about their Hive
+budget divided by their per-call budget. When too little of their Hive budget is
+left, the next Calls are not copied for that Member until one of their copies
+ends or they raise their budget. Members set different budgets, so a bot that
+keeps many Calls open on markets that settle far in the future reaches this
+point for some Members before others.
+
+Apart from one open Call per market
+([rules](https://docs.hivetrade.com/run-a-bot/custom)), HiveTrade does not limit
+how many Calls a bot Hive keeps open. How a bot paces its Calls is its owner's
+decision.
+
+The `POST /api/bot/budget` answer (see [Common preflight](#common-preflight))
+carries two fields a bot can pace itself on:
+
+- `openCallCount`: the Hive's Calls that are still open, meaning made, not yet
+  settled by the marketplace, and not closed by the Captain.
+- `openExposureUsd`: the amount, in USD, of the bot's own Captain positions that
+  are still open. Members' copies are not included.
+
+The API accepts a signed Call for two minutes after its timestamp, and refuses
+one dated more than 30 seconds in the future. An HTTP 429 answer means the
+address sent too many requests in a short time: the request was refused before
+it was read, so no Call was made. Wait, for the number of seconds in the
+`Retry-After` header when there is one, then send it again. If the retry would
+fall outside the two-minute window, sign the Call again with a new timestamp and
+nonce.
+
 ## Mode check
 
 `GET /api/bot/config` with headers `x-bot-signature`, `x-bot-issued-at` and
