@@ -343,15 +343,17 @@ order retries. See [recovery](docs/recovery.md) before restarting after a failur
 
 ## Hosting and extending
 
-**Today the guided server setup runs practice only.** The Railway helper
-([guide](docs/railway.md), skill
-[`skills/hivetrade-deploy/SKILL.md`](skills/hivetrade-deploy/SKILL.md)) deploys
-scheduled **dry runs**: the server checks your market on a timer, with live
-trading always off and no signing key. It cannot place real orders, even if you
-change a setting on the server. Real trading works only on your own computer
-today (step 5). Your decision trace (`TRACE` lines) shows only in local runs; the
-server prints a short completion line instead, so your strategy's output never
-reaches a host's logs.
+The Railway helper ([guide](docs/railway.md), skill
+[`skills/hivetrade-deploy/SKILL.md`](skills/hivetrade-deploy/SKILL.md)) first
+deploys scheduled **dry runs**: the server checks your market on a timer, with
+live trading off and no signing key. Once a dry run is verified, its `live`
+command switches the same service to
+[live mode](docs/railway.md#switch-to-live-mode): **you** add `BOT_PRIVATE_KEY`
+and `BOT_LIVE_TRADING_ENABLED=true` to the service's variables in Railway's
+dashboard, and each run refuses to trade unless both are there. Your agent never
+sees either. To switch back, set `BOT_LIVE_TRADING_ENABLED=false` there. Your
+decision trace (`TRACE` lines) shows only in local runs; the server prints a
+short line instead, so your strategy's output never reaches a host's logs.
 
 Local execution stops when the computer sleeps or the process exits. Review the
 host's current pricing before deploying: a server costs money even for practice.
@@ -359,7 +361,7 @@ host's current pricing before deploying: a server costs money even for practice.
 project; `deploy` and `verify` then need the three Railway UUIDs. Keep your
 strategy in a repository you control and choose its visibility deliberately.
 
-Building your own live server setup is outside what this kit guides. If you do,
+Building a different live server setup is outside what this kit guides. If you do,
 `railway.json` starts `node bot.mjs` from the host's environment variables and
 disables automatic restarts (an uncertain trade must be reconciled, not
 restarted in a loop). Use one runner instance and a persistent volume for
@@ -368,9 +370,11 @@ key in the host's secret settings yourself, never in a Dockerfile or Git
 repository; your agent never copies it.
 
 The runner is a one-shot job, not a web service: it has no `/health` endpoint
-and will not trade the same market twice. For a continuous bot, your agent must
-add market selection, fresh data, exposure and cumulative spending limits,
-supervision, exit/settlement handling, and tests. Do not remove the execution
+and will not trade the same market twice. For a continuous Kalshi bot, set
+`KALSHI_SERIES` so each run uses that series' open market. The Hive's Total
+budget caps what the bot's Calls can have at risk together, and each Call stakes
+its Amount per Call; the bot sets no amount. A continuous bot still needs
+supervision, exit/settlement handling and tests. Do not remove the execution
 guards to make it run.
 
 ## Documentation and support

@@ -78,8 +78,10 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
     the bot, no Polymarket sign-in, no wallet app, no key import.
     The agent runs `dry_run` again.
 11. **Hosting (optional).** The agent calls `get_deploy_guide` and follows the
-    `hivetrade-deploy` skill. Today this is practice only: a scheduled dry run
-    that never places real orders. Real trading works only on your computer.
+    `hivetrade-deploy` skill. It starts as a scheduled dry run that never places
+    real orders. To trade from the server, you add the bot's key and the live
+    switch to the service's variables in Railway's dashboard yourself; the agent
+    then switches the service to live mode and checks the first live run.
 12. **Live trading (you).** Only you turn it on, and only when you decide to.
 
 ## MCP tool reference

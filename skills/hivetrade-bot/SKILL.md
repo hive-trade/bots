@@ -163,8 +163,10 @@ Run `dry_run` again: it should reach `DRY RUN` or `SKIP`.
 If the bot should run while the computer is off, follow
 [`skills/hivetrade-deploy/SKILL.md`](../hivetrade-deploy/SKILL.md) (or
 `get_deploy_guide`). Tell the user before they pay for hosting: the hosted job
-is practice only, a scheduled dry run that never places real orders. Real trading
-works only on their own computer today.
+starts as a scheduled dry run that never places real orders. Live mode on the
+server needs the user to set `BOT_PRIVATE_KEY` and `BOT_LIVE_TRADING_ENABLED=true`
+in the service's variables in Railway's dashboard themselves; never ask for the
+key.
 
 **Check:** `npm run railway -- verify …` reports a verified dry run.
 
