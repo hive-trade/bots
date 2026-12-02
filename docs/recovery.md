@@ -2,7 +2,7 @@
 
 ## Before a live attempt
 
-Read the [compatibility notice](../README.md#compatibility-reviewed-26-november-2026).
+Read the [compatibility notice](../README.md#compatibility-reviewed-2-december-2026).
 The old `requestExit` helper is not a working exit path on the current API.
 
 Run `npm run check` and `npm test`. Preview the exact market using dry-run mode.

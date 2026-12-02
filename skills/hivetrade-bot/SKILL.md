@@ -37,13 +37,15 @@ on when it passes. If a check fails, explain what is missing in plain words.
 
 Ask, reusing anything already said:
 1. Venue: **Kalshi** (shorter: HiveTrade executes with the user's connected Kalshi
-   key; only markets in the series listed at docs.hivetrade.com/run-a-bot/kalshi,
-   set as `KALSHI_TICKER` or, for fast series like `KXBTC15M`, `KALSHI_SERIES`) or **Polymarket**
+   key; only markets in the series listed at app.hivetrade.com/docs/run-a-bot/kalshi,
+   set as `KALSHI_TICKER` or, for fast series like `KXBTC15M`, `KALSHI_SERIES`), **Polymarket**
    (the bot signs the Call and HiveTrade places the order in the user's own
-   HiveTrade account).
+   HiveTrade account) or **Polymarket US** (`VENUE=polymarket_us`, a separate
+   exchange: HiveTrade places the order in the user's own Polymarket US account,
+   which the user connects in HiveTrade Settings with a key they create there).
 2. Bot name (3 to 40 characters), a one-line description, and a category.
 3. The user's own rule in their words, and the exact market (a link is fine).
-   For Polymarket, run `find_market` (or `npm run find-market -- <link>`): an
+   For Polymarket or Polymarket US, run `find_market` (or `npm run find-market -- <link>`): an
    event link can hold many markets; show the list and let the user pick. Tell
    them the market's end date as a fact. Never suggest, rank or choose a market.
 4. Two amounts, both set on the Hive (at Create, editable in Hive HQ), never in
@@ -147,9 +149,9 @@ signed `POST /api/bot/budget` (see [protocol](../../docs/protocol.md)).
   bot to trade (in Hive HQ, or while creating the Hive). There is nothing to fund for the bot.
   Never tell the user to send money to a bot address, sign in to Polymarket as
   the bot, or import the bot's key into a wallet app. `POLYMARKET_LEGACY_SELF_MANAGED`
-  and "register the wallet" (`npm run bind-wallet`) are only for older bots that
-  already place their own orders from their own deposit wallet; never set them
-  for a new bot.
+  and "register the wallet" (`npm run bind-wallet`) belong to a retired flow
+  that the API no longer accepts. Upgrade an older runner to operator mode;
+  existing wallet funds and positions need separate recovery.
 
 **Check:** Kalshi - the user confirms the key and consent are done. Polymarket -
 the user confirms the Amount per Call and Total budget are set and the bot is
@@ -161,8 +163,10 @@ Run `dry_run` again: it should reach `DRY RUN` or `SKIP`.
 If the bot should run while the computer is off, follow
 [`skills/hivetrade-deploy/SKILL.md`](../hivetrade-deploy/SKILL.md) (or
 `get_deploy_guide`). Tell the user before they pay for hosting: the hosted job
-is practice only, a scheduled dry run that never places real orders. Real trading
-works only on their own computer today.
+starts as a scheduled dry run that never places real orders. Live mode on the
+server needs the user to set `BOT_PRIVATE_KEY` and `BOT_LIVE_TRADING_ENABLED=true`
+in the service's variables in Railway's dashboard themselves; never ask for the
+key.
 
 **Check:** `npm run railway -- verify …` reports a verified dry run.
 
@@ -178,7 +182,7 @@ together; see [recovery](../../docs/recovery.md) for anything uncertain.
 ## Current integration boundary
 
 Read the README's dated compatibility notice before extending the runner.
-Polymarket US is not in current main. The one-shot runner has no exit loop, and
+Polymarket US is supported through pmus-v1. The one-shot runner has no exit loop, and
 its unused requestExit helper is refused by the current API. The protocol guide
 states the standard Captain Close and optional position-disclosure formats;
 those are not implemented helpers in this starter. Member account and vault

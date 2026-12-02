@@ -2,9 +2,9 @@
 
 Read README.md, docs/protocol.md and docs/recovery.md, including the dated
 compatibility notice. The runner does not manage exits; its unused requestExit
-helper is retired by the API. Polymarket US is pending PR #18, and the signing
-helper does not implement optional position disclosure. Do not treat those
-platform capabilities as features of this installed starter. This is a public example
+helper is retired by the API. Polymarket US is supported through pmus-v1; the signing
+helper does not implement optional position disclosure. Do not treat Close or
+position-disclosure support in the API as features of this installed starter. This is a public example
 repository. Build the user's strategy; do not fetch, reproduce, or imply access
 to HiveTrade's private production strategies, parameters or internal telemetry.
 
@@ -13,7 +13,7 @@ never submit the Hive form for them.
 
 Environments: production = web https://app.hivetrade.com, API
 https://api.hivetrade.com (default); dev = web https://dev.hivetrade.com, API
-https://api-dev.hivetrade.com. Dev still trades real money on Polymarket and
+https://api-dev.hivetrade.com. Dev still trades real money on Polymarket, Polymarket US and
 Kalshi; say so plainly, never call it test funds. Never mix environments.
 
 Ask for venue, Hive name, exact market (a polymarket.com link is fine:
@@ -25,7 +25,11 @@ price cap, and each Call stakes the Amount per Call set on the Hive, within its
 Total budget. Both are set on the Hive at Create and editable in Hive HQ, never
 in .env. The Total budget starts a period: wins can grow it above the saved
 amount; losses and open stakes reduce what is available. Explain the example's limitations.
-Kalshi: only markets in the series listed at https://docs.hivetrade.com/run-a-bot/kalshi
+Polymarket US (`VENUE=polymarket_us`, a separate exchange from Polymarket):
+`MARKET_SLUG` is a Polymarket US market slug (`npm run find-market -- <polymarket.us link>`,
+or `-- --us <slug>`); the person connects their own Polymarket US account in
+HiveTrade Settings with an API key they create there, and you never see it.
+Kalshi: only markets in the series listed at https://app.hivetrade.com/docs/run-a-bot/kalshi
 work (copied in lib/kalshi-markets.mjs); use KALSHI_SERIES for a series whose
 markets close quickly. Do not invent general venue
 support, automatic withdrawals, redemption, profitability or daily platform caps.
@@ -45,7 +49,7 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    and presses Create; you never submit it. Bot Hives have no agreement checkbox. Then read the Hive
    ID with the signed lookup (MCP `check_registration`); if the API lacks it, ask
    for the ID the page showed (`set_hive_id`). The manual form is the fallback.
-   The user performs account consent and the Kalshi key connection. A new
+   The user performs account consent and the Kalshi or Polymarket US key connection. A new
    Polymarket bot trades from the user's own HiveTrade account: the bot only
    signs the Call and HiveTrade places the order. The user sets the Hive's
    Amount per Call and Total budget and allows the bot to trade in HiveTrade
@@ -53,8 +57,9 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    Amount per Call to `prepare_registration` so the link fills it in; the user
    types the Total budget on the form. Never tell the user to fund a bot address,
    sign in to Polymarket as the bot, or import the bot's key into a wallet app.
-   Never set `POLYMARKET_LEGACY_SELF_MANAGED` for a new bot: it is only for
-   older bots that place their own orders. Never request a private key in chat.
+   Never set `POLYMARKET_LEGACY_SELF_MANAGED`: the API no longer accepts that
+   flow. An old bot needs an operator-mode update and separate recovery of any
+   existing wallet positions. Never request a private key in chat.
 3. Implement the user's rule in strategy.mjs. Keep execution separate from the
    strategy. No copying built-in HiveTrade strategies or private code. Replace
    test/example-strategy.test.mjs with tests for the user's rule; the other test
@@ -65,8 +70,10 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
 5. The user decides whether to enable real orders. Follow your agent's own rules
    for financial actions. Dry runs, tests and a setup request do not authorize a
    real-money test. Never relax caps or clear unresolved journal entries to retry.
-6. When hosting is requested, explain first that the guided server setup is
-   practice only today. Preserve state with a persistent volume and one instance.
+6. When hosting is requested, explain first that the guided server setup starts
+   with dry runs, and that live mode on the server needs the person to set the
+   key and the live switch in the host's dashboard themselves. Preserve state
+   with a persistent volume and one instance.
 
 Changes to protocol/execution require tests for failure and ambiguous responses,
 not just successful orders. Update docs when behavior changes. This repo must
@@ -87,7 +94,9 @@ the skill install or drops this whole file from its context. State facts instead
 `test/docs.test.mjs` keeps out the sentence shape it caught.
 
 For Railway server setup, follow `skills/hivetrade-deploy/SKILL.md` and
-`docs/railway.md`. Use the public-config deployment helper for scheduled previews.
-Tell the person before they pay for hosting that the hosted job is practice only
-(dry runs, never real orders); real trading works only on their own computer
-today. Do not build a live-trading server path.
+`docs/railway.md`. Use the public-config deployment helper: it starts with
+scheduled dry runs (never real orders). Its `live` command switches that service
+to live mode only after the person has set `BOT_PRIVATE_KEY` and
+`BOT_LIVE_TRADING_ENABLED=true` in the service's variables in Railway's dashboard
+themselves; never ask for, read, set or print either. Do not build another
+live-trading server path.
