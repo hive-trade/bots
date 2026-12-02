@@ -27,7 +27,7 @@ report a Polymarket-style fill.
 
 The dry run reads public market data, checks once and exits. It is not a demo
 exchange and does not place orders. Only markets in the series listed at
-https://docs.hivetrade.com/run-a-bot/kalshi pass the bot API gate (set
+https://app.hivetrade.com/docs/run-a-bot/kalshi pass the bot API gate (set
 `KALSHI_TICKER`, or `KALSHI_SERIES` for the market of a series open right now). The generic price-limit example is not
 a forecast; implement your own idea in root `strategy.mjs`.
 

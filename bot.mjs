@@ -28,7 +28,7 @@ async function main() {
   else {
     const series = process.env.KALSHI_SERIES ?? '';
     let ticker = process.env.KALSHI_TICKER ?? '';
-    const docs = 'See the list at https://docs.hivetrade.com/run-a-bot/kalshi.';
+    const docs = 'See the list at https://app.hivetrade.com/docs/run-a-bot/kalshi.';
     if (series && ticker) throw new SafeError('Set KALSHI_TICKER (one fixed market) or KALSHI_SERIES (the market of that series open right now), not both.');
     if (series && !isSupportedKalshiSeries(series)) throw new SafeError(`KALSHI_SERIES is not a series HiveTrade's bot API accepts. ${docs}`);
     if (!series && !isSupportedKalshiTicker(ticker)) throw new SafeError(`KALSHI_TICKER must be an exact ticker in a series HiveTrade's bot API accepts (or set KALSHI_SERIES instead). ${docs}`);

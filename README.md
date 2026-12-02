@@ -10,7 +10,7 @@ Trades execute in participants' own venue accounts. Trading fees apply.
 ## Paste this into your agent
 
 New to this? Use an AI agent that can run commands on your computer (Claude Code,
-Codex, Cursor, Hermes Agent). Step-by-step for beginners: https://docs.hivetrade.com/run-a-bot/one-prompt
+Codex, Cursor, Hermes Agent). Step-by-step for beginners: https://app.hivetrade.com/docs/run-a-bot/one-prompt
 
 ```text
 Set up my own HiveTrade bot using https://github.com/hive-trade/bots.
@@ -208,7 +208,7 @@ failed preflight, not permission to bypass a restriction.
    HiveTrade Settings and complete the required execution consent.
 3. Choose the market. HiveTrade's bot API accepts markets in about 190 Kalshi
    series (crypto, sports, elections, economics, weather and more), listed at
-   [Markets the bot API accepts](https://docs.hivetrade.com/run-a-bot/kalshi);
+   [Markets the bot API accepts](https://app.hivetrade.com/docs/run-a-bot/kalshi);
    the kit carries the same list in `lib/kalshi-markets.mjs`. Then set one of:
    - `KALSHI_TICKER`: one exact open market. It trades that market only, and
      stops with "has closed" once the market closes.
@@ -379,8 +379,8 @@ guards to make it run.
 
 ## Documentation and support
 
-- [Public setup docs](https://docs.hivetrade.com/run-a-bot/custom)
-- [HiveTrade docs: set up with your AI agent](https://docs.hivetrade.com/run-a-bot/agent)
+- [Public setup docs](https://app.hivetrade.com/docs/run-a-bot/custom)
+- [HiveTrade docs: set up with your AI agent](https://app.hivetrade.com/docs/run-a-bot/agent)
 - [Set up with an AI agent](docs/agent-setup.md)
 - [Wire contract](docs/protocol.md)
 - [Recovery and verification](docs/recovery.md)
