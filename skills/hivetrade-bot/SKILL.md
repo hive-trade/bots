@@ -37,7 +37,7 @@ on when it passes. If a check fails, explain what is missing in plain words.
 
 Ask, reusing anything already said:
 1. Venue: **Kalshi** (shorter: HiveTrade executes with the user's connected Kalshi
-   key; only markets in the series listed at docs.hivetrade.com/run-a-bot/kalshi,
+   key; only markets in the series listed at app.hivetrade.com/docs/run-a-bot/kalshi,
    set as `KALSHI_TICKER` or, for fast series like `KXBTC15M`, `KALSHI_SERIES`), **Polymarket**
    (the bot signs the Call and HiveTrade places the order in the user's own
    HiveTrade account) or **Polymarket US** (`VENUE=polymarket_us`, a separate

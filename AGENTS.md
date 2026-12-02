@@ -24,7 +24,7 @@ Polymarket US (`VENUE=polymarket_us`, a separate exchange from Polymarket):
 `MARKET_SLUG` is a Polymarket US market slug (`npm run find-market -- <polymarket.us link>`,
 or `-- --us <slug>`); the person connects their own Polymarket US account in
 HiveTrade Settings with an API key they create there, and you never see it.
-Kalshi: only markets in the series listed at https://docs.hivetrade.com/run-a-bot/kalshi
+Kalshi: only markets in the series listed at https://app.hivetrade.com/docs/run-a-bot/kalshi
 work (copied in lib/kalshi-markets.mjs); use KALSHI_SERIES for a series whose
 markets close quickly. Do not invent general venue
 support, automatic withdrawals, redemption, profitability or daily platform caps.

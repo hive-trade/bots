@@ -33,7 +33,7 @@ signing address on that environment.
 Each Member who backs a Hive sets a **per-call budget** and a **Hive budget**.
 When the bot makes a Call, each Member's copy asks for their full per-call
 budget, capped by what is left of their Hive budget
-([how each copy is sized](https://docs.hivetrade.com/members/back-a-hive#how-each-copy-is-sized)).
+([how each copy is sized](https://app.hivetrade.com/docs/members/back-a-hive#how-each-copy-is-sized)).
 That amount leaves their Hive budget when the Call is made and stays out while
 the copy is open. It comes back when the copy ends: a sale returns its proceeds,
 a win its payout, a marketplace-cancelled market its stake. A loss returns
@@ -47,7 +47,7 @@ keeps many Calls open on markets that settle far in the future reaches this
 point for some Members before others.
 
 Apart from one open Call per market
-([rules](https://docs.hivetrade.com/run-a-bot/custom)), HiveTrade does not limit
+([rules](https://app.hivetrade.com/docs/run-a-bot/custom)), HiveTrade does not limit
 how many Calls a bot Hive keeps open. How a bot paces its Calls is its owner's
 decision.
 
@@ -183,7 +183,7 @@ hundredths of a contract whose cost plus Kalshi's fee fit it, at most at
 `kalshiPriceCents`, within the Hive's Total budget. An older bot that still
 signs `stake:` and `contracts:` lines (after `signal:`) keeps verifying; one
 of the two without the other is refused. Only tickers in the series listed at
-https://docs.hivetrade.com/run-a-bot/kalshi pass the API's gate.
+https://app.hivetrade.com/docs/run-a-bot/kalshi pass the API's gate.
 
 HiveTrade owns execution through the operator's connected credential. The runner
 never holds that credential, places a second order, or posts a fill report. An
