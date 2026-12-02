@@ -115,47 +115,61 @@ the Call and wrote nothing (for example `BOT_TOTAL_BUDGET_REACHED`, or
 when the Hive trades from the owner's account and received another signal shape.
 A timeout is ambiguous: do not resend. HiveTrade may already have placed it.
 
-An early exit is `POST /api/bot/exit` with `{ request, signature }`, `request` =
-`{ hiveId, conditionId, side, execution: "hivetrade-operator-v1", nonce,
-issuedAt }`, signed over `HiveTrade bot exit pm-op-v1` / `hive:` / `venue:polymarket` /
-`condition:<lowercase>` / `side:` / `execution:hivetrade-operator-v1` / `nonce:` /
-`issuedAt:` (one per line, `lib/protocol.mjs` `exitMessage`). HiveTrade sells the
-Captain position and the Hive's Members. The one-shot runner does not use it.
-
 `signalStrength` is a fixed compatibility field of the signed message: always
 send `100`, as the example does. HiveTrade ignores its value. Each Member's copy
 is their own per-call budget, reduced only by their tier cap, what is left in
 their Hive budget, and the depth available inside the Call's price limit.
 
-## Polymarket legacy (older self-managed bots only)
+## Closing a Call
 
-Only a bot created before the change above, with
-`POLYMARKET_LEGACY_SELF_MANAGED=true`, uses this path. It goes away once every
-older bot has moved. The signal contains `hiveId`, `venue: "polymarket"`,
-`conditionId`, `side`, `signalStrength`, `stakeUsd`, `orderType: "marketable"`,
-`nonce`, `issuedAt`, and `intent: true`.
+The API now takes the standard Captain Close for Polymarket International
+operator-mode and Kalshi bot Hives. This is the current wire contract, **not a
+helper implemented in this starter**. The unused `requestExit` / `exitMessage`
+helpers still use the old `HiveTrade bot exit pm-op-v1` message. That request is
+refused with `410 PM_OP_EXIT_RETIRED`; the one-shot runner never calls it.
 
-Only an explicit `go: true` with a valid returned `id` authorizes the local Captain
-order. `go: false` means do not fire. A timeout is ambiguous; do not retry with a
-new nonce. The API may already have started follower orders.
+A compatible custom client sends `POST /api/bot/exit` with
+`{ "captainCloseProof": { "message": "<exact text>", "signature": "0x..." } }`.
+The bot's registered key signs the following EIP-191 text, with no trailing
+newline:
 
-The bot submits its own capped FAK BUY using its own deposit wallet. It then posts
-`{ fill, signature }` to `/api/bot/signal/<id>/fill`. The fill contains `hiveId`,
-`marketId`, `fillResult`, fresh `nonce` and `issuedAt`. Real fill quantities—not
-requested amounts—populate `filledUsd`, `sizeShares` and `avgPrice`.
+```text
+HiveTrade Captain Close v1
+hive:<hiveId>
+venue:polymarket
+condition:<lowercase-conditionId>
+side:<yes|no>
+nonce:<fresh-nonce>
+issuedAt:<Unix-ms>
+```
 
-The example reports only an explicit matched response with real quantities.
-Delayed/live responses, HTTP errors, network failures and malformed responses
-halt for reconciliation. An order ID alone is not evidence of a fill. API-owned
-follower orders can remain even when the Captain fails: never report a fabricated
-no-fill or assume everything was canceled.
+For Kalshi, the venue is `kalshi` and the market line is `ticker:<exact-ticker>`.
+The message names no Call ID: it closes sellable Calls of that Hive on the same
+market and side, oldest first. It reaches both ordinary positions and Member
+vault copies; a Member's exit rule can keep a copy open. An accepted Close is
+not proof that every position sold. Read the returned Captain outcome and
+`vaultCopiesNotSold`. A timeout or reset is unknown: reconcile before another
+Close. A nonce is single-use; an intentional later attempt signs a new Close.
+Polymarket US bot Closes are currently refused with
+`409 BOT_CLOSE_VENUE_NOT_SUPPORTED`.
 
-Register the wallet (`npm run bind-wallet`, same as `npm run register-wallet`),
-for bots created before that, whose operator set up the wallet:
-`POST /api/admin/bot/register-wallet` with
-`{ hiveId, walletAddress, issuedAt, signature }`; sign
-`hivetrade:bot-register-wallet:<hiveId>:<lowercase-wallet>:<issuedAt>`.
-This route uses the bot signature despite its `/admin` prefix.
+## Optional position disclosure
+
+The API accepts `positionDisclosure: "holds" | "intends" | "none"` on a Call.
+When supplied, its signed message has `position:<value>` immediately before
+`nonce:`; when absent it has no such line. This starter's signing helper does
+not yet implement that field. A custom client needs matching signing and
+verification tests; adding the JSON field alone is not sufficient.
+
+## Retired Polymarket self-managed integration
+
+The repository retains legacy files for recognizing an older installation.
+Current HiveTrade refuses the old self-managed signal and fill-report flow;
+setting `POLYMARKET_LEGACY_SELF_MANAGED=true` does not restore support. Update
+the runner to operator mode instead of placing an order locally to bypass a
+refusal. Existing funds or positions in an old bot wallet require their own
+recovery; changing the runner does not move them. Keep that old key private
+until the account has been reconciled.
 
 ## Kalshi
 
@@ -209,7 +223,7 @@ no Polymarket US key, places no order and posts no fill report.
   with an API key the owner creates at Polymarket US and enters there
   themselves. That key never goes in `.env`, in chat or in the bot.
 - The Hive's Amount per Call and Total budget are set, and the bot is allowed to
-  trade (while creating the Hive, or later in Studio). The money is in the
+  trade (while creating the Hive, or later in Hive HQ). The money is in the
   owner's own Polymarket US account.
 
 There is no mode check: the runner does not call `GET /api/bot/config` on this

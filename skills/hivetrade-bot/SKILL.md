@@ -48,12 +48,12 @@ Ask, reusing anything already said:
    For Polymarket or Polymarket US, run `find_market` (or `npm run find-market -- <link>`): an
    event link can hold many markets; show the list and let the user pick. Tell
    them the market's end date as a fact. Never suggest, rank or choose a market.
-4. Two amounts, both set on the Hive (at Create, editable in Studio), never in
+4. Two amounts, both set on the Hive (at Create, editable in Hive HQ), never in
    `.env`:
    - **Amount per Call**, in USD (1 to 100): what each Call stakes.
-   - **Total budget**, in USD: the most the bot may have at risk across its
-     Calls. Live stakes plus losses since it was set count as used; wins refill
-     it up to the total.
+   - **Total budget**, in USD: the starting budget for its Calls. Live stakes
+     plus losses since it was set count as used; wins grow the available budget
+     above the starting total. Saving Total budget starts a new period.
    A Call carries no amount: the bot sends the market, the side and a price cap.
    Never describe a daily limit: there is none. State the amounts as the user's
    choice; never suggest one.
@@ -146,12 +146,12 @@ signed `POST /api/bot/budget` (see [protocol](../../docs/protocol.md)).
   the ticker (or series).
 - **Polymarket:** the bot trades from the user's own HiveTrade account. The user,
   in HiveTrade, sets the Hive's Amount per Call and Total budget and allows the
-  bot to trade (in Studio, or while creating the Hive). There is nothing to fund for the bot.
+  bot to trade (in Hive HQ, or while creating the Hive). There is nothing to fund for the bot.
   Never tell the user to send money to a bot address, sign in to Polymarket as
   the bot, or import the bot's key into a wallet app. `POLYMARKET_LEGACY_SELF_MANAGED`
-  and "register the wallet" (`npm run bind-wallet`) are only for older bots that
-  already place their own orders from their own deposit wallet; never set them
-  for a new bot.
+  and "register the wallet" (`npm run bind-wallet`) belong to a retired flow
+  that the API no longer accepts. Upgrade an older runner to operator mode;
+  existing wallet funds and positions need separate recovery.
 
 **Check:** Kalshi - the user confirms the key and consent are done. Polymarket -
 the user confirms the Amount per Call and Total budget are set and the bot is
@@ -178,3 +178,12 @@ budget, the venue account and what remains unverified. Live trading starts only 
 `BOT_PRIVATE_KEY` in its secret settings themselves). Do not do it for them, and
 never as a test. After a live run, check the venue receipt and the Hive Call
 together; see [recovery](../../docs/recovery.md) for anything uncertain.
+
+## Current integration boundary
+
+Read the README's dated compatibility notice before extending the runner.
+Polymarket US is supported through pmus-v1. The one-shot runner has no exit loop, and
+its unused requestExit helper is refused by the current API. The protocol guide
+states the standard Captain Close and optional position-disclosure formats;
+those are not implemented helpers in this starter. Member account and vault
+keys never belong in the runner or its setup conversation.
