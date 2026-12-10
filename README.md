@@ -4,7 +4,7 @@ Give this repository to your AI coding agent. It contains an educational example
 setup tools, and the public integration code needed to publish Calls from **your
 own strategy**. HiveTrade's production strategies and their tuning are not included.
 
-HiveTrade is signal-sharing software for Polymarket, Polymarket US and Kalshi.
+[HiveTrade](https://hivetrade.com) is signal-sharing software for Polymarket, Polymarket US and Kalshi.
 Trades execute in participants' own venue accounts. Trading fees apply.
 
 ## Paste this into your agent
