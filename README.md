@@ -377,6 +377,15 @@ its Amount per Call; the bot sets no amount. A continuous bot still needs
 supervision, exit/settlement handling and tests. Do not remove the execution
 guards to make it run.
 
+## Vault releases
+
+[`vault-releases.jsonl`](vault-releases.jsonl) is the public record of every
+sealed vault image HiveTrade has approved for member vaults: one line per image,
+with its measurements (PCR0, PCR1, PCR2), its source commit, the date and the
+environment. Each line gets a signed tag. What the fields mean and how to verify
+a tag: [vault releases](docs/vault-releases.md). It has nothing to do with
+running a bot.
+
 ## Documentation and support
 
 - [Public setup docs](https://app.hivetrade.com/docs/run-a-bot/custom)
