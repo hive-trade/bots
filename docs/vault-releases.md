@@ -59,9 +59,14 @@ Until a line's tag is published, that line is not yet covered by a signature.
 
 ## The signing key
 
-The tags are signed with an SSH key of HiveTrade's owner. A later commit adds
-its public line to `allowed_signers`, at the top of this repository, before the
-first tag is pushed.
+The tags are signed with an SSH key of HiveTrade's owner, held on a hardware
+security key (an `sk-ssh-ed25519` key: each signature needs a touch on the
+device). Its public line is in [`allowed_signers`](../allowed_signers), at the
+top of this repository. Its fingerprint is:
+
+```
+SHA256:DyW2sBdI1XsBa+6Qylpryouvu0Sz1MDUioPCvmZ9vKo
+```
 
 Anyone who can change this repository could change that file too. Keep your own
 copy of the key line once you have it: `git log -p -- allowed_signers` shows
