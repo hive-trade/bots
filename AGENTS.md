@@ -1,6 +1,10 @@
 # Agent setup instructions
 
-Read README.md, docs/protocol.md and docs/recovery.md. This is a public example
+Read README.md, docs/protocol.md and docs/recovery.md, including the dated
+compatibility notice. The runner does not manage exits; its unused requestExit
+helper is retired by the API. Polymarket US is supported through pmus-v1; the signing
+helper does not implement optional position disclosure. Do not treat Close or
+position-disclosure support in the API as features of this installed starter. This is a public example
 repository. Build the user's strategy; do not fetch, reproduce, or imply access
 to HiveTrade's private production strategies, parameters or internal telemetry.
 
@@ -9,7 +13,7 @@ never submit the Hive form for them.
 
 Environments: production = web https://app.hivetrade.com, API
 https://api.hivetrade.com (default); dev = web https://dev.hivetrade.com, API
-https://api-dev.hivetrade.com. Dev still trades real money on Polymarket and
+https://api-dev.hivetrade.com. Dev still trades real money on Polymarket, Polymarket US and
 Kalshi; say so plainly, never call it test funds. Never mix environments.
 
 Ask for venue, Hive name, exact market (a polymarket.com link is fine:
@@ -18,8 +22,9 @@ markets for the person to pick), category, strategy in plain language, the
 Amount per Call (what each Call stakes) and the Total budget, and local/hosted
 preference. A Call carries no amount: the bot sends the market, the side and a
 price cap, and each Call stakes the Amount per Call set on the Hive, within its
-Total budget. Both are set on the Hive at Create and editable in Studio, never
-in .env. Explain the example's limitations.
+Total budget. Both are set on the Hive at Create and editable in Hive HQ, never
+in .env. The Total budget starts a period: wins can grow it above the saved
+amount; losses and open stakes reduce what is available. Explain the example's limitations.
 Polymarket US (`VENUE=polymarket_us`, a separate exchange from Polymarket):
 `MARKET_SLUG` is a Polymarket US market slug (`npm run find-market -- <polymarket.us link>`,
 or `-- --us <slug>`); the person connects their own Polymarket US account in
@@ -48,12 +53,13 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    Polymarket bot trades from the user's own HiveTrade account: the bot only
    signs the Call and HiveTrade places the order. The user sets the Hive's
    Amount per Call and Total budget and allows the bot to trade in HiveTrade
-   (Studio, or while creating the Hive); you never do that step. Pass the
+   (Hive HQ, or while creating the Hive); you never do that step. Pass the
    Amount per Call to `prepare_registration` so the link fills it in; the user
    types the Total budget on the form. Never tell the user to fund a bot address,
    sign in to Polymarket as the bot, or import the bot's key into a wallet app.
-   Never set `POLYMARKET_LEGACY_SELF_MANAGED` for a new bot: it is only for
-   older bots that place their own orders. Never request a private key in chat.
+   Never set `POLYMARKET_LEGACY_SELF_MANAGED`: the API no longer accepts that
+   flow. An old bot needs an operator-mode update and separate recovery of any
+   existing wallet positions. Never request a private key in chat.
 3. Implement the user's rule in strategy.mjs. Keep execution separate from the
    strategy. No copying built-in HiveTrade strategies or private code. Replace
    test/example-strategy.test.mjs with tests for the user's rule; the other test

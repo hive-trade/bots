@@ -2,9 +2,12 @@
 
 ## Before a live attempt
 
+Read the [compatibility notice](../README.md#compatibility-reviewed-2-december-2026).
+The old `requestExit` helper is not a working exit path on the current API.
+
 Run `npm run check` and `npm test`. Preview the exact market using dry-run mode.
 Confirm the selected venue, signer registration, Hive ID, account/wallet, price
-limit, and the Hive's Amount per Call and Total budget (in Studio). Dry runs do not authenticate or place trades.
+limit, and the Hive's Amount per Call and Total budget (in Hive HQ). Dry runs do not authenticate or place trades.
 
 ## After a live attempt
 
@@ -46,8 +49,10 @@ The starter deliberately provides no automatic retry/recovery command.
 
 ### Kalshi accepted but fill not confirmed
 
-HiveTrade owns the order and reconciliation. Check its returned Captain outcome
-and the connected Kalshi account. Do not submit a local order or use Polymarket's
+HiveTrade owns the order and reconciliation. Its one-minute buying window can
+continue eligible Captain and Member orders inside the Call's original band.
+That is not permission to resend an uncertain signal. Check the returned Captain
+outcome, Hive Call and connected Kalshi account, including later fills. Do not submit a local order or use Polymarket's
 fill endpoint to resolve it.
 
 ### Clearing a resolved incident
