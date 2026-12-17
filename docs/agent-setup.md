@@ -20,6 +20,11 @@ below. Then ask your agent to "set up my HiveTrade bot". Hermes Agent takes the
 same server and skill with two commands, see [Hermes Agent](#hermes-agent). Other
 agents can use the same server, see [Other MCP clients](#other-mcp-clients).
 
+Read the [current compatibility notice](../README.md#compatibility-reviewed-2-december-2026)
+before adding venues, exits or position disclosure. A Member vault does not
+require account keys in this runner. Account setup and approvals remain steps
+for the person in their own HiveTrade session.
+
 ## Who does what
 
 | Step | Who |
@@ -32,8 +37,8 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
 | Read the Hive ID back and save it to `.env` | Agent |
 | Check the signing address on the form and press **Create bot Hive** | You |
 | Kalshi: connect your Kalshi API key in HiveTrade Settings and give the execution consent | You |
-| Set the Hive's Amount per Call (what each Call stakes) and Total budget, at Create or later in Studio | You |
-| Polymarket: allow the bot to trade in HiveTrade (Studio, or while creating the Hive). The bot trades from your own HiveTrade account | You |
+| Set the Hive's Amount per Call (what each Call stakes) and Total budget, at Create or later in Hive HQ | You |
+| Polymarket: allow the bot to trade in HiveTrade (Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account | You |
 | Turn on live trading (`BOT_LIVE_TRADING_ENABLED=true`) | You |
 | On a server: put the signing key in the host's secret settings | You |
 
@@ -62,8 +67,8 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
    to HiveTrade. Check that the signing address on the form is exactly the one
    your agent showed you. If it differs, stop. Review the rest, check the
    **Amount per Call** (what each Call stakes), type the **Total budget** (the
-   most the bot may have at risk across its Calls), and press **Create bot
-   Hive**. You can change both amounts later in Studio. The bot sends no amount
+   starting budget, which grows with wins and shrinks with losses), and press **Create bot
+   Hive**. You can change both amounts later in Hive HQ. The bot sends no amount
    with its Calls.
 8. **Hive ID.** Tell the agent you are done. It calls `check_registration`, which
    asks HiveTrade with a request signed by the bot's key and saves `BOT_HIVE_ID`.
@@ -74,7 +79,7 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
    form's default), and shows the name, venue and Amount per Call.
 10. **Venue setup (you).** Kalshi: connect your Kalshi API key in HiveTrade
     Settings and give the execution consent. Polymarket: in HiveTrade, allow the
-    bot to trade (in Studio, or while creating the Hive). The bot trades from your own HiveTrade account: nothing to fund for
+    bot to trade (in Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account: nothing to fund for
     the bot, no Polymarket sign-in, no wallet app, no key import.
     The agent runs `dry_run` again.
 11. **Hosting (optional).** The agent calls `get_deploy_guide` and follows the
