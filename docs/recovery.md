@@ -2,7 +2,7 @@
 
 ## Before a live attempt
 
-Read the [compatibility notice](../README.md#compatibility-reviewed-2-december-2026).
+Read the [compatibility notice](../README.md#compatibility-reviewed-20-december-2026).
 The old `requestExit` helper is not a working exit path on the current API.
 
 Run `npm run check` and `npm test`. Preview the exact market using dry-run mode.
@@ -20,6 +20,14 @@ The runner refuses a market it previously attempted and refuses ALL new live
 attempts while any journal entry is unresolved. Do not delete the state directory
 to get around this. It also takes an atomic `runner.lock` directory to reject a
 second concurrent process. A process crash can leave the lock behind.
+
+### HTTP 429
+
+The starter shows the HTTP status but omits the API code and `Retry-After`.
+If signal submission began, the journal can remain unresolved even after
+the wait. Pause scheduled runs. Keep the journal, check the Hive and venue,
+and get help reconciling any unresolved entry. Never clear it or resend based
+only on the HTTP status. See [the API limit](protocol.md#signal-rate-limit).
 
 ### Intent submission timed out
 

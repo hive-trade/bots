@@ -8,11 +8,33 @@ a fresh UUID nonce and Unix milliseconds. Keep system time synchronized.
 Production origin: `https://api.hivetrade.com` (no trailing `/api`).
 Dev origin: `https://api-dev.hivetrade.com`. Hive and signer must match that environment.
 
+## Registration proof
+
+The signed-in owner uses the HiveTrade form for both requests. Keep account
+credentials out of the runner and agent. The MCP link only pre-fills the form.
+
+1. `POST /api/me/bots/signer-challenge` with `{ signerAddress }` returns
+   `signerAddress`, `message` and `expiresAt`. The message is bound to the
+   owner and address for ten minutes. The owner [signs the exact message
+   offline](../README.md#prove-the-key-is-yours) using EIP-191 `personal_sign`.
+2. `POST /api/me/bots` includes `signerAddress`, the unchanged message as
+   `signerChallenge` and its `signerSignature` alongside the Hive details.
+   A successful registration consumes the proof. A missing proof returns
+   `SIGNER_PROOF_REQUIRED`. A signed lookup cannot replace this step.
+
 ## Registration lookup
 
 `POST /api/bot/whoami` with `{ issuedAt, signature }`, signing
 `hivetrade:bot-whoami:<issuedAt>`, returns the Hive that uses this signing address.
 See [agent setup](agent-setup.md#registration-protocol).
+
+## Signal rate limit
+
+The API allows 60 verified signal requests per Hive per minute. A confirmed
+`429 BOT_SIGNAL_RATE_LIMITED` from `POST /api/bot/signal` precedes nonce
+consumption and execution. A custom client can wait at least the `Retry-After`
+seconds and sign a fresh request only if the Call still makes sense. A bare
+HTTP status does not establish that result. See [starter recovery](recovery.md#http-429).
 
 ## Common preflight
 
@@ -60,12 +82,9 @@ carries two fields a bot can pace itself on:
   are still open. Members' copies are not included.
 
 The API accepts a signed Call for two minutes after its timestamp, and refuses
-one dated more than 30 seconds in the future. An HTTP 429 answer means the
-address sent too many requests in a short time: the request was refused before
-it was read, so no Call was made. Wait, for the number of seconds in the
-`Retry-After` header when there is one, then send it again. If the retry would
-fall outside the two-minute window, sign the Call again with a new timestamp and
-nonce.
+one dated more than 30 seconds in the future. For HTTP 429 check the
+[signal rate limit](#signal-rate-limit) and reconcile the journal before
+considering another attempt.
 
 ## Mode check
 

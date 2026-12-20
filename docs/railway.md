@@ -97,8 +97,9 @@ separate, deliberate step.
 
 Live mode places real orders and triggers Member copies. Do it only once the dry
 run is verified and you intend to trade. Each Call stakes the Hive's Amount per
-Call, and the Hive's Total budget caps what the bot's Calls can have at risk
-together; check both in Hive HQ first.
+Call within the available budget. Open stakes and losses reduce it. Wins
+can raise it above the starting Total budget. Saving the Total budget starts
+a new period. Check both amounts in Hive HQ first.
 
 1. **You** open the service in Railway's dashboard, go to its **Variables**, and
    add `BOT_PRIVATE_KEY` (the bot's private key, from the `.env` on your

@@ -45,8 +45,14 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    `update_settings`) and view them with `npm run settings`, which hides the key.
    Show only the public address. Never upload or commit credentials/state.
 2. Registration: build the pre-filled `/bots/new` link for the local signer
-   (MCP `prepare_registration`). The user opens it, checks the signing address,
-   and presses Create; you never submit it. Bot Hives have no agreement checkbox. Then read the Hive
+   (MCP `prepare_registration`). For Polymarket US the user connects the account
+   in Settings first. The tool can omit a required proof step. Direct the user to
+   [Prove the key is yours](README.md#prove-the-key-is-yours). They compare the
+   address with their setup output, request the signing message in HiveTrade,
+   sign it offline themselves, paste the signature on the form and press Create.
+   Never run that signing command, request proof material or submit the form.
+   Use the budget rules above and Hive HQ even if the tool mentions Studio
+   or a fixed ceiling. Then read the Hive
    ID with the signed lookup (MCP `check_registration`); if the API lacks it, ask
    for the ID the page showed (`set_hive_id`). The manual form is the fallback.
    The user performs account consent and the Kalshi or Polymarket US key connection. A new

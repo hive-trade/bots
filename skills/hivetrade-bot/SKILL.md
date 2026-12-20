@@ -111,9 +111,14 @@ reads "the Amount per Call set on your Hive"), or `SKIP: your rule did not selec
 ## 5. Registration link
 
 `prepare_registration` with name, bio, category, venue, `amountPerCallUsd` and
-environment. Give the user the link and its instructions: open it signed in,
-check that the signing address equals the one from step 2, review the Amount
-per Call, type the Total budget, allow the bot, press Create. The only checkbox on the form is the one that allows the bot; there are no Terms to accept there. Without the MCP tool, build the same link:
+environment. For Polymarket US, the user connects the account in Settings first.
+Give them the link and [the manual proof steps](../../README.md#prove-the-key-is-yours).
+The tool can omit the proof, call Hive HQ Studio or describe Total budget as
+a hard ceiling. Use the budget rules in step 1. The user checks the address
+against step 2, clicks **Get signing message**, signs offline in their own
+terminal and pastes the signature into the form. Never run the proof command,
+collect the message or signature, or submit the form. The user reviews the
+amounts and permissions and presses Create. Without the MCP tool, build the same link:
 `https://app.hivetrade.com/bots/new?name=…&bio=…&category=…&venue=…&signer=<address>&maxStake=<Amount per Call>&from=agent`
 (dev: `https://dev.hivetrade.com`), URL-encoded.
 
@@ -152,8 +157,10 @@ signed `POST /api/bot/budget` (see [protocol](../../docs/protocol.md)).
   and "register the wallet" (`npm run bind-wallet`) belong to a retired flow
   that the API no longer accepts. Upgrade an older runner to operator mode;
   existing wallet funds and positions need separate recovery.
+- **Polymarket US:** confirm the separate account linked before Create and
+  the bot's permissions and amounts in Hive HQ. Keep the venue key out of the kit.
 
-**Check:** Kalshi - the user confirms the key and consent are done. Polymarket -
+**Check:** Kalshi - the user confirms the key and consent are done. Polymarket and Polymarket US -
 the user confirms the Amount per Call and Total budget are set and the bot is
 allowed to trade.
 Run `dry_run` again: it should reach `DRY RUN` or `SKIP`.
