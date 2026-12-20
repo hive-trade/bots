@@ -4,7 +4,7 @@ Give this repository to your AI coding agent. It contains an educational example
 setup tools, and the public integration code needed to publish Calls from **your
 own strategy**. HiveTrade's production strategies and their tuning are not included.
 
-HiveTrade is signal-sharing software for Polymarket, Polymarket US and Kalshi.
+[HiveTrade](https://hivetrade.com) is signal-sharing software for Polymarket, Polymarket US and Kalshi.
 Trades execute in participants' own venue accounts. Trading fees apply.
 
 ## Compatibility reviewed 2 December 2026
@@ -394,6 +394,15 @@ budget caps what the bot's Calls can have at risk together, and each Call stakes
 its Amount per Call; the bot sets no amount. A continuous bot still needs
 supervision, exit/settlement handling and tests. Do not remove the execution
 guards to make it run.
+
+## Vault releases
+
+[`vault-releases.jsonl`](vault-releases.jsonl) is the public record of every
+sealed vault image HiveTrade has approved for member vaults: one line per image,
+with its measurements (PCR0, PCR1, PCR2), its source commit, the date and the
+environment. Each line gets a signed tag. What the fields mean and how to verify
+a tag: [vault releases](docs/vault-releases.md). It has nothing to do with
+running a bot.
 
 ## Documentation and support
 
