@@ -109,8 +109,9 @@ wallet, no order code and no Polymarket credentials on this path.
 `hiveId`, `venue: "polymarket"`, `conditionId`, `side`, `signalStrength`,
 `limitPrice`, `execution: "hivetrade-operator-v1"`, `nonce`, `issuedAt`, and
 `intent: true`. No `stakeUsd`. `limitPrice` is the highest price per share
-(strictly between 0 and 1, on the market's tick, at most 4 decimals); no Member
-copy pays more either. No `orderType`, `signedOrder` or `fillResult`; any of
+(strictly between 0 and 1, on the market's tick, at most 4 decimals). It also caps
+Mirror copies. An Inverse copy uses a separate cap based on the opposite
+side’s ask. No `orderType`, `signedOrder` or `fillResult`; any of
 them is refused (`400 PM_OP_SIGNAL_MALFORMED`). The signed message is:
 
 ```text
@@ -165,10 +166,13 @@ issuedAt:<Unix-ms>
 For Kalshi, the venue is `kalshi` and the market line is `ticker:<exact-ticker>`.
 The message names no Call ID: it closes sellable Calls of that Hive on the same
 market and side, oldest first. It reaches both ordinary positions and Member
-vault copies; a Member's exit rule can keep a copy open. An accepted Close is
-not proof that every position sold. Read the returned Captain outcome and
-`vaultCopiesNotSold`. A timeout or reset is unknown: reconcile before another
-Close. A nonce is single-use; an intentional later attempt signs a new Close.
+vault copies. A Member's exit rule can keep a copy open. Check for
+`alreadyClosed` first. For a sale attempt, read `captain.verdict`
+on Polymarket International or `closed`, `failed` and any `exchangePaused`
+on Kalshi. Both can include `vaultCopiesNotSold` when sales remain. A
+Member who chose to keep a copy can still hold it even when the field is
+absent. Reconcile a timeout or reset before another Close. An intentional
+later attempt requires a fresh nonce and signature.
 Polymarket US bot Closes are currently refused with
 `409 BOT_CLOSE_VENUE_NOT_SUPPORTED`.
 

@@ -92,7 +92,7 @@ In Claude Code without the plugin: `claude mcp add hivetrade-bot -- node mcp/ser
 5. **Agent:** reads the new Hive ID back with a request signed by the bot's key.
 6. **You:** on the Hive, set its **Amount per Call** (what each Call stakes) and
    its **Total budget**, when you create it or later in Hive HQ. Kalshi: connect
-   your Kalshi API key and consent. For Polymarket and Polymarket US, allow the
+   your Kalshi API key and give consent if prompted. For Polymarket and Polymarket US, allow the
    bot to trade in Hive HQ or during creation. Orders use your own venue account.
 7. **You:** turn on live trading, only when you decide to.
 
@@ -260,7 +260,7 @@ failed preflight, not permission to bypass a restriction.
 
 1. Set `VENUE=kalshi`.
 2. Have an eligible, funded Kalshi account. Connect your Kalshi API key in
-   HiveTrade Settings and complete the required execution consent.
+   HiveTrade Settings and complete execution consent if prompted.
 3. Choose the market. HiveTrade's bot API accepts markets in about 190 Kalshi
    series (crypto, sports, elections, economics, weather and more), listed at
    [Markets the bot API accepts](https://app.hivetrade.com/docs/run-a-bot/kalshi);
@@ -275,14 +275,14 @@ failed preflight, not permission to bypass a restriction.
    hundredths of a contract whose cost plus Kalshi's fee fit it, at most at your
    strategy's price cap. There is no contract count to set.
 
-**Your Kalshi API key** goes into HiveTrade, never into this kit. On kalshi.com
-(labels as seen on 2026-10-25): profile icon, **Account & security**, **API keys**,
-**Create new API key**. Tick **Trade** and **Transfer between your Kalshi
-portfolios**; leave **Withdraw** unticked, so the key cannot take money out.
+**Your Kalshi API key** goes into HiveTrade, never into this kit. In
+**Account & Security → API Keys** on kalshi.com, create a key with read,
+trade and internal transfer permissions. Never grant withdrawals.
+Follow the [key setup guide](https://app.hivetrade.com/docs/run-a-bot/kalshi#create-your-kalshi-api-key).
 Kalshi shows a Key ID and downloads the private key as a file, once. In
 HiveTrade, open Settings, choose **Connect Kalshi**, enter the Key ID and the key
-file, accept the consent and allow copy-trading. Only you do this, in your own
-browser; your agent never sees that key.
+file and press **Allow copy-trading** if asked. A vault connection may skip
+that prompt. Only you do this in your browser. Keep the key away from your agent.
 
 Only the bot's signing key goes in `.env`. HiveTrade submits the Captain order;
 do not add a second local Kalshi order or a Polymarket-style fill report.

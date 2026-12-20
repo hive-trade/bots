@@ -48,12 +48,19 @@ A delayed/live order, rejected request or network failure is not enough evidence
 to report a fill or no-fill. Do not fire another Captain order. Preserve the
 journal, exact market ID and any returned order ID for support.
 
-### Fill report timed out
+### An old fill report timed out
 
-The venue order may already be filled and the API may have recorded the report.
-The journal stores the fill data before reporting. Reconcile the Hive position
-before deciding whether a report-only retry is needed; never repeat the trade.
-The starter deliberately provides no automatic retry/recovery command.
+The retired route no longer accepts fill reports. Keep the journal and
+compare the original order and fills with the Hive position. Ask support
+about any discrepancy. Do not retry the report or repeat the trade.
+
+### Kalshi skipped with no market ID
+
+The starter can save a response with `accepted: false`, `skipped: true` and
+a reason code, then stop with “Unrecognized signal response” because it
+expected a market ID. Pause the schedule. Keep the journal and compare the
+saved reply with the Hive and venue. Ask for help reconciling any outstanding
+entry. Do not clear the journal or resend the signal.
 
 ### Kalshi accepted but fill not confirmed
 

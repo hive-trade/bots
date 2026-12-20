@@ -37,7 +37,7 @@ for the person in their own HiveTrade session.
 | Polymarket US only, connect your account in Settings before creating the Hive | You |
 | Check the address, [sign the registration message](../README.md#prove-the-key-is-yours) and press **Create bot Hive** | You |
 | Read the Hive ID back and save it to `.env` | Agent |
-| Kalshi: connect your Kalshi API key in HiveTrade Settings and give the execution consent | You |
+| Kalshi: connect your Kalshi API key in HiveTrade Settings and give execution consent if prompted | You |
 | Set the Hive's Amount per Call (what each Call stakes) and Total budget, at Create or later in Hive HQ | You |
 | Polymarket: allow the bot to trade in HiveTrade (Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account | You |
 | Turn on live trading (`BOT_LIVE_TRADING_ENABLED=true`) | You |
@@ -83,7 +83,7 @@ for the person in their own HiveTrade session.
    requests signed by the bot's key, so it also works for a Private Hive (the
    form's default), and shows the name, venue and Amount per Call.
 10. **Venue setup (you).** Kalshi: connect your Kalshi API key in HiveTrade
-    Settings and give the execution consent. Polymarket: in HiveTrade, allow the
+    Settings and give execution consent if prompted. Polymarket: in HiveTrade, allow the
     bot to trade (in Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account: nothing to fund for
     the bot, no Polymarket sign-in, no wallet app, no key import.
     For Polymarket US, confirm the account linked before Create and check the

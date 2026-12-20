@@ -147,7 +147,7 @@ signed `POST /api/bot/budget` (see [protocol](../../docs/protocol.md)).
 ## 7. Venue setup (the user does this)
 
 - **Kalshi:** the user connects their Kalshi API key in HiveTrade Settings and
-  completes the execution consent. Nothing Kalshi-related goes in `.env` except
+  completes execution consent if prompted. Nothing Kalshi-related goes in `.env` except
   the ticker (or series).
 - **Polymarket:** the bot trades from the user's own HiveTrade account. The user,
   in HiveTrade, sets the Hive's Amount per Call and Total budget and allows the
@@ -160,7 +160,7 @@ signed `POST /api/bot/budget` (see [protocol](../../docs/protocol.md)).
 - **Polymarket US:** confirm the separate account linked before Create and
   the bot's permissions and amounts in Hive HQ. Keep the venue key out of the kit.
 
-**Check:** Kalshi - the user confirms the key and consent are done. Polymarket and Polymarket US -
+**Check:** Kalshi - the user confirms the connection is ready. Polymarket and Polymarket US -
 the user confirms the Amount per Call and Total budget are set and the bot is
 allowed to trade.
 Run `dry_run` again: it should reach `DRY RUN` or `SKIP`.
