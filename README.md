@@ -7,6 +7,26 @@ own strategy**. HiveTrade's production strategies and their tuning are not inclu
 [HiveTrade](https://hivetrade.com) is signal-sharing software for Polymarket, Polymarket US and Kalshi.
 Trades execute in participants' own venue accounts. Trading fees apply.
 
+## Compatibility reviewed 20 December 2026
+
+This starter supports Polymarket International operator-mode Calls (`pm-op-v1`)
+and Kalshi no-amount Calls (`kalshi-v2`). Polymarket US Calls (`pmus-v1`) are included since
+[PR #18](https://github.com/hive-trade/bots/pull/18) merged.
+
+The one-shot runner does not close positions. Its unused `requestExit` helper
+still sends the retired `HiveTrade bot exit pm-op-v1` message; the current API
+refuses it with `410 PM_OP_EXIT_RETIRED`. A custom exit client must implement the
+standard Captain Close in [the protocol guide](docs/protocol.md#closing-a-call).
+An API refusal is never permission for a local fallback order. The signing
+helper also does not implement optional position disclosure; adding a JSON field
+without its signed line is not compatible.
+
+Member vaults use your bot's signed Calls without putting a Member's exchange
+key or approval key in your runner. Your operator account's connection may
+remain different from a Member's connection. Follow the account status in
+HiveTrade; vault availability does not automatically move an account that runs
+a bot. See [Member vaults](https://app.hivetrade.com/docs/members/vault).
+
 ## Paste this into your agent
 
 New to this? Use an AI agent that can run commands on your computer (Claude Code,
@@ -28,7 +48,8 @@ I'm new to this, so explain each step in plain words.
    decision trace. Do not suggest, rank or improve strategies or markets:
    choosing what to trade is my decision.
 5. Give me a pre-filled "Create a bot Hive" link. I will check the signing
-   address and press Create myself.
+   address, sign the page's message with the bot's key myself, and press
+   Create myself.
 6. Find my new Hive, then tell me exactly which steps I still have to do myself.
 Never turn on real trading unless I clearly ask you to.
 ```
@@ -65,14 +86,14 @@ In Claude Code without the plugin: `claude mcp add hivetrade-bot -- node mcp/ser
    address to your agent. Your agent never runs this command and never opens `.env`.
 2. **Agent:** writes your strategy, runs the tests and a dry run.
 3. **Agent:** prepares a pre-filled "Create a bot Hive" link.
-4. **You:** open it, check the signing address, and press **Create bot Hive**.
+4. **You:** for Polymarket US, connect your account in Settings first. Check
+   the address, [prove the key is yours](#prove-the-key-is-yours), review the
+   form and press **Create bot Hive**.
 5. **Agent:** reads the new Hive ID back with a request signed by the bot's key.
 6. **You:** on the Hive, set its **Amount per Call** (what each Call stakes) and
-   its **Total budget**, when you create it or later in Studio. Kalshi: connect
-   your Kalshi API key and consent. Polymarket US: connect your Polymarket US
-   account in Settings. Polymarket and Polymarket US: allow the bot to trade (in
-   Studio, or while you create the Hive). The bot trades from your own HiveTrade
-   account, so that account holds the money, not the bot.
+   its **Total budget**, when you create it or later in Hive HQ. Kalshi: connect
+   your Kalshi API key and give consent if prompted. For Polymarket and Polymarket US, allow the
+   bot to trade in Hive HQ or during creation. Orders use your own venue account.
 7. **You:** turn on live trading, only when you decide to.
 
 Details, the tool reference and troubleshooting: [Set up with an AI agent](docs/agent-setup.md).
@@ -85,8 +106,8 @@ Details, the tool reference and troubleshooting: [Set up with an AI agent](docs/
   each Call stakes the Amount per Call set on the Hive, within its Total budget.
 - Polymarket: the bot signs the Call and HiveTrade places the order in your own
   HiveTrade account.
-  No wallet, no order code and no Polymarket credentials in this runner. Older
-  bots that place their own orders use a clearly marked legacy setting.
+  No wallet, no order code and no Polymarket credentials in this runner. The
+  retained legacy self-managed integration is no longer accepted by HiveTrade.
 - Kalshi: signed v2 intent; HiveTrade executes using the operator's connected account.
   No Kalshi private key belongs in this runner.
 - Local key creation, spending checks, persistent duplicate prevention,
@@ -134,15 +155,15 @@ overwrite an existing `.env`. Your agent never runs `setup` and never reads, pri
 or opens `.env`. It changes public settings with `npm run settings -- KEY=value`
 (or the MCP tool `update_settings`) and views them with `npm run settings`, which
 hides the key. Keep a private backup of the identity;
-losing it may lose access to the associated wallet. Never commit `.env`, journal
+losing it prevents this runner from signing until you rotate the registered key. Never commit `.env`, journal
 files, or credentials. The example needs no access to HiveTrade's private repository.
 
 ## 2. Register the Hive
 
 Only you can create the Hive, in your own signed-in browser. Your agent builds a
-pre-filled link (MCP tool `prepare_registration`) and never submits it. Open it,
-check that the **signing address** is exactly the one your agent showed you, and
-press **Create bot Hive**. The agent then reads the Hive
+pre-filled link (MCP tool `prepare_registration`) and never submits it. For
+Polymarket US, connect your account in Settings first. Open the link and follow
+[Prove the key is yours](#prove-the-key-is-yours) to finish creating the Hive. The agent then reads the Hive
 ID back (`check_registration`) or, if that lookup is not available yet, asks you
 for the ID the page showed and saves it with `set_hive_id`. You can also save it
 yourself: `npm run set-hive -- 4262` (with your Hive's ID).
@@ -158,25 +179,59 @@ instead. See [agent setup](docs/agent-setup.md).
 
 Manual fallback: sign in at Create a bot Hive
 ([production](https://app.hivetrade.com/bots/new) or [dev](https://dev.hivetrade.com/bots/new)),
-choose the venue, name the Hive, enter the **public signing address**, and give
+choose the venue, name the Hive, enter the **public signing address** and
+[prove the key is yours](#prove-the-key-is-yours). After creation, give
 your agent the Hive ID the page shows (it saves it with `set_hive_id`), or run
 `npm run set-hive -- <ID>` yourself.
 
+### Prove the key is yours
+
+**Do this yourself in your own terminal.** This step works without an agent.
+The MCP tool `prepare_registration` only prepares the link. Its instructions
+may jump straight to Create, refer to Studio (now Hive HQ) or describe Total
+budget as a fixed ceiling. Use the steps and budget rules here.
+
+1. In your signed-in HiveTrade browser, compare the form's address with the
+   public address printed by `npm run setup`. Stop if they differ. Press
+   **Get signing message**. Check your account, the `Signer` address (shown
+   in lowercase) and `Audience: bot-signer-registration`. Only sign the message
+   you just requested on this form. Never sign text sent in chat.
+2. In your bot folder with Node 24+ and the kit installed, run the command
+   below yourself. It waits for the message, signs it offline with your local
+   bot key and prints only the signature. It places no order and moves no money.
+
+   ```bash
+   node --env-file=.env --input-type=module -e "import { privateKeyToAccount } from 'viem/accounts'; let m = ''; for await (const c of process.stdin) m += c; console.log(await privateKeyToAccount(process.env.BOT_PRIVATE_KEY).signMessage({ message: m.replace(/\r\n/g, '\n').replace(/\n$/, '') }))"
+   ```
+
+3. Use the form's copy button. Paste the entire message into the waiting
+   command, press Enter, then Ctrl-D (Windows PowerShell or Command Prompt,
+   Ctrl-Z then Enter). Paste the resulting `0x…` signature only into
+   **Signature** on that form. Keep your key, message and signature out of chat.
+4. Review the venue, amounts and permissions. Press **Create bot Hive**.
+   The message works once for that account and address and expires after ten
+   minutes. If it expires or the address changes, use **New signing message**
+   and repeat the signing step. If the result of Create is unclear, check
+   the Hive in the app or run `npm run whoami` before trying again.
+
+### Call amounts
+
 **Amount per Call and Total budget.** Both are set on the Hive, in HiveTrade:
 when you create it (the pre-filled link fills in the Amount per Call; you type
-the Total budget) and at any time later in Studio. Neither lives in `.env`, and
+the Total budget) and at any time later in Hive HQ. Neither lives in `.env`, and
 the bot sends no amount with its Calls.
 
 - **Amount per Call** is what each Call stakes, the same way a Member's per-Call
   budget sizes their copy. The order is still capped at your strategy's price
   cap and the Call's price band, and it can fill partly or not at all.
-- **Total budget** is the most the bot can have at risk: live stakes plus losses
-  since you set it count as used, and wins refill it up to the total. When less
+- **Total budget** starts a budget period: live stakes plus losses
+  since you set it count as used, and wins grow the available budget above the
+  starting total. Saving Total budget, even unchanged, starts a new period. When less
   than the Amount per Call is left, the Call stakes what is left if that still
   meets the exchange minimum, and is skipped otherwise.
 
-There is no daily limit: a run places at most one order on its market, and the
-kit never trades the same market twice. Older settings (`STAKE_USD`,
+The runner submits at most one Call per run. HiveTrade can place follow-up
+orders for that Call. Keep the journal so the kit can prevent duplicate attempts. Older settings (`STAKE_USD`,
 `MAX_STAKE_USD`, `KALSHI_CONTRACTS`) are ignored, with a warning, except by a
 legacy Polymarket bot (below).
 
@@ -193,7 +248,7 @@ Hive's Amount per Call does not set it.
 | Dev | `https://dev.hivetrade.com` | `https://api-dev.hivetrade.com` |
 
 **Dev is not play money.** The dev site places real orders with real funds on
-Polymarket, Polymarket US and Kalshi, exactly like production. Use small amounts on each.
+Polymarket, Polymarket US and Kalshi when live trading is enabled. Use `npm run dry-run` for previews.
 
 A Hive exists on one environment only. Never mix them: the web site where you
 press Create and the bot's `BOT_API_URL` must be on the same row. An API rejection is a
@@ -205,7 +260,7 @@ failed preflight, not permission to bypass a restriction.
 
 1. Set `VENUE=kalshi`.
 2. Have an eligible, funded Kalshi account. Connect your Kalshi API key in
-   HiveTrade Settings and complete the required execution consent.
+   HiveTrade Settings and complete execution consent if prompted.
 3. Choose the market. HiveTrade's bot API accepts markets in about 190 Kalshi
    series (crypto, sports, elections, economics, weather and more), listed at
    [Markets the bot API accepts](https://app.hivetrade.com/docs/run-a-bot/kalshi);
@@ -220,14 +275,14 @@ failed preflight, not permission to bypass a restriction.
    hundredths of a contract whose cost plus Kalshi's fee fit it, at most at your
    strategy's price cap. There is no contract count to set.
 
-**Your Kalshi API key** goes into HiveTrade, never into this kit. On kalshi.com
-(labels as seen on 2026-10-25): profile icon, **Account & security**, **API keys**,
-**Create new API key**. Tick **Trade** and **Transfer between your Kalshi
-portfolios**; leave **Withdraw** unticked, so the key cannot take money out.
+**Your Kalshi API key** goes into HiveTrade, never into this kit. In
+**Account & Security → API Keys** on kalshi.com, create a key with read,
+trade and internal transfer permissions. Never grant withdrawals.
+Follow the [key setup guide](https://app.hivetrade.com/docs/run-a-bot/kalshi#create-your-kalshi-api-key).
 Kalshi shows a Key ID and downloads the private key as a file, once. In
 HiveTrade, open Settings, choose **Connect Kalshi**, enter the Key ID and the key
-file, accept the consent and allow copy-trading. Only you do this, in your own
-browser; your agent never sees that key.
+file and press **Allow copy-trading** if asked. A vault connection may skip
+that prompt. Only you do this in your browser. Keep the key away from your agent.
 
 Only the bot's signing key goes in `.env`. HiveTrade submits the Captain order;
 do not add a second local Kalshi order or a Polymarket-style fill report.
@@ -249,23 +304,20 @@ markets and you pick the one your rule trades.
    (the side, and your strategy's `maxPrice` as the price cap; no amount) and
    HiveTrade places the order in your account, exactly like a Call you place
    yourself, staking the Hive's **Amount per Call** within its **Total budget**.
-   In HiveTrade, set both amounts and **allow the bot to trade** (in Studio, or
+   In HiveTrade, set both amounts and **allow the bot to trade** (in Hive HQ, or
    while you create the Hive). Budgets your Members set aside are never touched. There is nothing to fund for the bot itself: never send
    money to the bot's signing address, never sign in to Polymarket as the bot,
    and never import the bot's key into a wallet app.
 3. Before each live run the bot checks, with a request signed by its key, that
    its Hive trades from your account. If it does not yet, it stops and says so.
 
-**Older Polymarket bots (legacy).** A bot created before this change may still
-place its own order from a deposit wallet its operator set up. Only such a bot
-sets `POLYMARKET_LEGACY_SELF_MANAGED=true` and `POLYMARKET_DEPOSIT_WALLET`, and
-still signs its own `STAKE_USD` (at most `MAX_STAKE_USD` and the Hive's Amount
-per Call), because it buys from its own wallet
-(**register the wallet**: `npm run bind-wallet`, same as
-`npm run register-wallet`; see [the protocol](docs/protocol.md)). This path
-goes away once every older bot has moved to your HiveTrade account; new bots
-never use it. Follow the venue's eligibility rules; a server does not change
-regional eligibility.
+**Older Polymarket bots (legacy).** HiveTrade no longer accepts the self-managed
+signal or fill-report flow. The repository retains legacy files to identify an
+old installation, but `POLYMARKET_LEGACY_SELF_MANAGED=true` cannot restore it.
+Update to operator mode; do not bind a new bot wallet or place an order locally
+when the API refuses a Call. Existing money and positions in an old bot wallet
+must be reconciled separately: upgrading the runner does not move them. Follow
+the venue's eligibility rules; a server does not change regional eligibility.
 
 ### Polymarket US
 
@@ -278,15 +330,16 @@ other.
    `npm run find-market -- <polymarket.us link>` lists them, and
    `npm run find-market -- --us <slug>` checks one slug (MCP tool
    `find_market`). You can run dry runs before the Hive exists.
-2. Create the bot Hive with **Polymarket US** as its exchange.
-3. **Connect your own Polymarket US account in HiveTrade Settings**, with an
+2. **Connect your own Polymarket US account in HiveTrade Settings**, with an
    API key you create at Polymarket US. You enter it there yourself, in your own
    browser; it never goes in `.env`, and your agent never sees it.
+3. Create the bot Hive with **Polymarket US** as its exchange. Follow
+   [Prove the key is yours](#prove-the-key-is-yours).
 4. **The bot trades from your own Polymarket US account.** The bot signs the
    Call (the market, the side, and your strategy's `maxPrice` rounded down to
    the market's price step as the price cap; no amount) and HiveTrade places the
    order in your account, staking the Hive's **Amount per Call** within its
-   **Total budget**. Set both amounts and **allow the bot to trade** (in Studio,
+   **Total budget**. Set both amounts and **allow the bot to trade** (in Hive HQ,
    or while you create the Hive). Your money stays in your Polymarket US
    account; there is nothing to fund for the bot itself.
 
@@ -332,7 +385,7 @@ that a live order will fill.
 ## 5. Enable only when you intend to trade
 
 Review the exact market, side, price cap, strategy, venue account, and the
-Hive's Amount per Call and Total budget in Studio.
+Hive's Amount per Call and Total budget in Hive HQ.
 Set `BOT_LIVE_TRADING_ENABLED=true` locally and run `npm start` once. This can
 place real orders and trigger follower copies. Check the venue receipt and Hive
 Call together before considering the integration verified.
@@ -371,9 +424,9 @@ repository; your agent never copies it.
 
 The runner is a one-shot job, not a web service: it has no `/health` endpoint
 and will not trade the same market twice. For a continuous Kalshi bot, set
-`KALSHI_SERIES` so each run uses that series' open market. The Hive's Total
-budget caps what the bot's Calls can have at risk together, and each Call stakes
-its Amount per Call; the bot sets no amount. A continuous bot still needs
+`KALSHI_SERIES` so each run uses that series' open market. Check the Hive's Amount per
+Call and available budget in Hive HQ. Wins can raise the available budget
+above the starting Total budget. A continuous bot still needs
 supervision, exit/settlement handling and tests. Do not remove the execution
 guards to make it run.
 

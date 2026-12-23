@@ -20,6 +20,11 @@ below. Then ask your agent to "set up my HiveTrade bot". Hermes Agent takes the
 same server and skill with two commands, see [Hermes Agent](#hermes-agent). Other
 agents can use the same server, see [Other MCP clients](#other-mcp-clients).
 
+Read the [current compatibility notice](../README.md#compatibility-reviewed-20-december-2026)
+before adding venues, exits or position disclosure. A Member vault does not
+require account keys in this runner. Account setup and approvals remain steps
+for the person in their own HiveTrade session.
+
 ## Who does what
 
 | Step | Who |
@@ -29,11 +34,12 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
 | Write your strategy in `strategy.mjs`, with tests | Agent |
 | Run the tests and a dry run | Agent |
 | Prepare the pre-filled "Create a bot Hive" link | Agent |
+| Polymarket US only, connect your account in Settings before creating the Hive | You |
+| Check the address, [sign the registration message](../README.md#prove-the-key-is-yours) and press **Create bot Hive** | You |
 | Read the Hive ID back and save it to `.env` | Agent |
-| Check the signing address on the form and press **Create bot Hive** | You |
-| Kalshi: connect your Kalshi API key in HiveTrade Settings and give the execution consent | You |
-| Set the Hive's Amount per Call (what each Call stakes) and Total budget, at Create or later in Studio | You |
-| Polymarket: allow the bot to trade in HiveTrade (Studio, or while creating the Hive). The bot trades from your own HiveTrade account | You |
+| Kalshi: connect your Kalshi API key in HiveTrade Settings and give execution consent if prompted | You |
+| Set the Hive's Amount per Call (what each Call stakes) and Total budget, at Create or later in Hive HQ | You |
+| Polymarket: allow the bot to trade in HiveTrade (Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account | You |
 | Turn on live trading (`BOT_LIVE_TRADING_ENABLED=true`) | You |
 | On a server: put the signing key in the host's secret settings | You |
 
@@ -58,12 +64,16 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
    It gives you a link such as
    `https://app.hivetrade.com/bots/new?name=…&venue=kalshi&signer=0x…&maxStake=…&from=agent`.
    Nothing is submitted.
-7. **You create the Hive.** Open the link in the browser where you are signed in
-   to HiveTrade. Check that the signing address on the form is exactly the one
-   your agent showed you. If it differs, stop. Review the rest, check the
+7. **You create the Hive.** For Polymarket US, connect your account in Settings
+   first. Open the link in your signed-in browser. Check the address against
+   your own setup output. Follow [Prove the key is yours](../README.md#prove-the-key-is-yours).
+   Press **Get signing message**, sign offline yourself and paste the signature
+   into the form. MCP cannot sign this proof. Its instructions may omit it or
+   mention Studio and a fixed ceiling. Use Hive HQ and the budget rules here.
+   Review the rest, check the
    **Amount per Call** (what each Call stakes), type the **Total budget** (the
-   most the bot may have at risk across its Calls), and press **Create bot
-   Hive**. You can change both amounts later in Studio. The bot sends no amount
+   starting budget, which grows with wins and shrinks with losses), and press **Create bot
+   Hive**. You can change both amounts later in Hive HQ. The bot sends no amount
    with its Calls.
 8. **Hive ID.** Tell the agent you are done. It calls `check_registration`, which
    asks HiveTrade with a request signed by the bot's key and saves `BOT_HIVE_ID`.
@@ -73,10 +83,11 @@ agents can use the same server, see [Other MCP clients](#other-mcp-clients).
    requests signed by the bot's key, so it also works for a Private Hive (the
    form's default), and shows the name, venue and Amount per Call.
 10. **Venue setup (you).** Kalshi: connect your Kalshi API key in HiveTrade
-    Settings and give the execution consent. Polymarket: in HiveTrade, allow the
-    bot to trade (in Studio, or while creating the Hive). The bot trades from your own HiveTrade account: nothing to fund for
+    Settings and give execution consent if prompted. Polymarket: in HiveTrade, allow the
+    bot to trade (in Hive HQ, or while creating the Hive). The bot trades from your own HiveTrade account: nothing to fund for
     the bot, no Polymarket sign-in, no wallet app, no key import.
-    The agent runs `dry_run` again.
+    For Polymarket US, confirm the account linked before Create and check the
+    bot's permissions and budget in Hive HQ. The agent runs `dry_run` again.
 11. **Hosting (optional).** The agent calls `get_deploy_guide` and follows the
     `hivetrade-deploy` skill. It starts as a scheduled dry run that never places
     real orders. To trade from the server, you add the bot's key and the live
@@ -94,7 +105,7 @@ Code project folder, else the current directory.
 | `get_setup_status` | Reports which steps are done: kit, dependencies, `.env` and whether it is private, public signing address, venue, environment, Hive ID, an older bot's Polymarket deposit wallet, market, live trading flag, and the next step. | none | Return a key or any other secret. |
 | `get_signing_key_command` | Returns the command the person runs in their own terminal (`npm run setup`, or `npm run setup -- --dev`) and what to tell them. If the key exists, returns only its public address. | `environment` (optional) | Create a key, run a command, or show the key. |
 | `update_settings` | Changes public settings in `.env`: venue, market, example and `STRATEGY_*` values. The amount each Call stakes is not in `.env`: it is the Hive's Amount per Call. | `settings` (object, required) | Write the key, the live-trading switch, the Hive ID or the API. |
-| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `category` (one of the form's categories), `amountPerCallUsd` (1 to 100, what each Call stakes), `environment` (`prod` or `dev`) | Submit the form. Switch environment for a bot that already has a Hive ID. |
+| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `category` (one of the form's categories), `amountPerCallUsd` (1 to 100, what each Call stakes), `environment` (`prod` or `dev`) | Sign the registration proof. Submit the form. Switch environment for a bot that already has a Hive ID. |
 | `check_registration` | Asks HiveTrade, with a request signed by the bot's key, whether the Hive exists. On success writes `BOT_HIVE_ID`, `BOT_API_URL` and `VENUE` to `.env`. | `environment` (optional) | Retry on its own, or change `.env` when the lookup fails. |
 | `set_hive_id` | Writes `BOT_HIVE_ID` to `.env`. For when the automatic lookup is unavailable. | `hiveId` (whole number, 1 or more, required) | Write any other setting. |
 | `get_bot_status` | Confirms the Hive with requests signed by the bot's key (`/api/bot/budget`, `/api/bot/whoami`), so it works for a Private Hive: name, handle, venue, Amount per Call, open Calls, paused. Adds member count and last Call when the Hive is public. | `environment` (optional) | Return the key, or change `.env`. |
@@ -103,9 +114,9 @@ Code project folder, else the current directory.
 | `get_deploy_guide` | Explains hosting on Railway and who handles the key on a server. | none | Deploy anything or upload a key. |
 | `dry_run` | Runs the bot once with live trading forced off and no key, and returns the last lines of its output. Lines that look like a key are hidden. | none | Submit an intent, order or fill report. |
 
-No tool creates or writes `BOT_PRIVATE_KEY`, and tools read `.env` only through
-helpers that leave the key out or expose just the public address. Any tool output that looks like a private key
-is refused rather than returned.
+MCP never creates your key or returns it to the agent. Its local helpers
+use the key to derive the public address and sign the Hive lookup and
+status checks. You sign the registration message yourself.
 
 The six tools that change nothing in the bot folder carry MCP's read-only mark
 (`readOnlyHint`): `get_setup_status`, `get_signing_key_command`, `get_bot_status`,
@@ -116,8 +127,8 @@ the chosen environment to `.env`.
 
 ## Registration protocol
 
-For people building their own client. The bot proves it controls its signing
-address; no account credential is involved.
+[Registration](protocol.md#registration-proof) uses the person's signed-in browser and a one-time proof.
+The following signed lookup only checks whether the Hive exists.
 
 Request:
 
@@ -162,7 +173,7 @@ The other signed endpoints are in the [wire contract](protocol.md).
 connected Kalshi key. Whoever controls a bot Hive's signing address can therefore
 place orders in your Kalshi account. A token that let an agent create Hives would
 let it attach any address to your account. Instead, you check and approve the
-exact signing address each time, by pressing Create yourself.
+exact signing address, prove you hold its key and press Create yourself.
 
 ## Environments
 
@@ -190,6 +201,8 @@ exact signing address each time, by pressing Create yourself.
 - **"Lookup unavailable".** The API answered without the signed lookup (check
   `BOT_API_URL` points at HiveTrade). Give the agent the Hive ID the page showed after
   Create; it calls `set_hive_id`. Without MCP, run `npm run set-hive -- <ID>`.
+- **`SIGNER_PROOF_REQUIRED`** means the registration omitted the message or signature.
+  Complete [the proof](../README.md#prove-the-key-is-yours) in your browser.
 - **`BOT_NOT_REGISTERED` after you pressed Create.** The signing address on the
   form was changed, or the Hive was created on the other environment. Compare the
   address with `get_setup_status` and check which site you used.
