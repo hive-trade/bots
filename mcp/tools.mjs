@@ -68,7 +68,7 @@ const POLYMARKET_OWNER_STEP = 'New Polymarket bots trade from the person\'s own 
 // Polymarket US bots (pmus-v1): the bot only signs the Call and HiveTrade
 // places the order in the person's own Polymarket US account, with the key the
 // person connects in HiveTrade Settings themselves.
-const POLYMARKET_US_OWNER_STEP = 'Polymarket US bots trade from the person\'s own Polymarket US account: the bot only signs the Call and HiveTrade places the order there. Before live trading the person, in HiveTrade, connects their Polymarket US account in Settings with an API key they create at Polymarket US (they enter it themselves; it never goes in chat or .env), sets the bot\'s Amount per Call and Total budget and allows the bot to trade, with funds in their own Polymarket US account. The bot sends no amount and holds no Polymarket US key.';
+const POLYMARKET_US_OWNER_STEP = 'Polymarket US bots trade from the person\'s own Polymarket US account: the bot only signs the Call and HiveTrade places the order there. Before creating the Hive the person, in HiveTrade, connects their Polymarket US account in Settings with an API key they create at Polymarket US (they enter it themselves; it never goes in chat or .env), sets the bot\'s Amount per Call and Total budget and allows the bot to trade, with funds in their own Polymarket US account. The bot sends no amount and holds no Polymarket US key.';
 const VENUES = ['polymarket', 'polymarket_us', 'kalshi'];
 const legacyPolymarket = env => env.POLYMARKET_LEGACY_SELF_MANAGED === 'true';
 const ownerStep = (venue, env) => venue === 'polymarket' && !legacyPolymarket(env) ? { polymarketLiveTrading: POLYMARKET_OWNER_STEP }

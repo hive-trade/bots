@@ -210,7 +210,7 @@ HiveTrade creates a bot Hive only when you prove you hold its signing key.
 
 3. Use the form's copy button. Paste the entire message into the waiting
    command, press Enter, then Ctrl-D (Windows PowerShell or Command Prompt,
-   Ctrl-Z then Enter). Paste the resulting `0x…` signature only into
+   Ctrl-Z then Enter; not tested there). Paste the resulting `0x…` signature only into
    **Signature** on that form. Keep your key, message and signature out of chat.
 4. Review the venue, amounts and permissions. Press **Create bot Hive**.
    The message works once for that account and address and expires after ten
@@ -303,7 +303,8 @@ markets and you pick the one your rule trades.
 
 1. Set `VENUE=polymarket` and an exact binary Yes/No `MARKET_SLUG` (a
    polymarket.com link is not a slug: `npm run find-market -- <link>` turns it
-   into one). You can create the Hive and run dry runs today.
+   into one). You can run dry runs before the Hive exists. Put funds in your own
+   HiveTrade account before you create the Hive.
 2. **The bot trades from your own HiveTrade account.** The bot signs the Call
    (the side, and your strategy's `maxPrice` as the price cap; no amount) and
    HiveTrade places the order in your account, exactly like a Call you place

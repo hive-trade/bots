@@ -147,12 +147,14 @@ Answers:
   placed nothing. Codes include:
   - `PM_CALL_ALREADY_OPEN` (with the open Call's `marketId`): the Hive already has
     an open Call on this market. Wait until it settles or is closed.
-  - `BOT_OPERATOR_CONSENT_REQUIRED`, `BOT_OPERATOR_REQUIRED`,
-    `PM_OPERATOR_EXECUTION_NOT_ENABLED`: the bot is not allowed to trade from the
-    owner's account yet.
-  - `BOT_AMOUNT_PER_CALL_UNAVAILABLE`, `BOT_TOTAL_BUDGET_REACHED`,
-    `OPERATOR_CAPACITY_SHORT`, `OPERATOR_CAPACITY_UNAVAILABLE`: the Amount per
-    Call, the Total budget or the owner's cash does not cover the Call.
+  - `BOT_OPERATOR_CONSENT_REQUIRED`: the bot is not allowed to trade from the
+    owner's account for its current amounts. `BOT_OPERATOR_REQUIRED`: the Hive has
+    no owner account. `PM_OPERATOR_EXECUTION_NOT_ENABLED`: HiveTrade has this kind
+    of bot trading switched off.
+  - `BOT_TOTAL_BUDGET_REACHED`, `OPERATOR_CAPACITY_SHORT`: the Total budget or the
+    owner's cash does not cover the Call. `BOT_AMOUNT_PER_CALL_UNAVAILABLE`,
+    `OPERATOR_CAPACITY_UNAVAILABLE`: HiveTrade has no usable Amount per Call, or
+    could not read the owner's cash.
   - `PM_MARKET_UNRESOLVED`, `PM_MARKET_NOT_TRADABLE`, `PM_OP_BOOK_UNAVAILABLE`,
     `PM_OP_PRICE_MOVED`: the market could not be found or traded, or its live
     price is above your `limitPrice`.
@@ -202,7 +204,8 @@ Read the answer in this order:
 - Polymarket: `captain.verdict`. Kalshi: `closed`, `failed` and `exchangePaused`.
 - `vaultCopiesNotSold`: Member copies that a later Close can still sell.
 
-`409 BOT_CLOSE_NO_CALL` means the Hive has no open Call there.
+`409 BOT_CLOSE_NO_CALL` (Kalshi) and `409 PM_EXIT_NO_LIVE_LEG` (Polymarket) mean
+there is nothing to close on that market and side.
 `409 BOT_CLOSE_VENUE_NOT_SUPPORTED` means the exchange is Polymarket US, where
 bots cannot close Calls yet. After a timeout, check the Hive before another
 Close. Every attempt needs a fresh nonce and signature.
