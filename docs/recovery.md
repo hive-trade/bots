@@ -2,9 +2,11 @@
 
 ## Before a live attempt
 
+This kit cannot close a Call: see [Compatibility](../README.md#compatibility).
+
 Run `npm run check` and `npm test`. Preview the exact market using dry-run mode.
 Confirm the selected venue, signer registration, Hive ID, account/wallet, price
-limit, and the Hive's Amount per Call and Total budget (in Studio). Dry runs do not authenticate or place trades.
+limit, and the Hive's Amount per Call and Total budget (in Hive HQ). Dry runs do not authenticate or place trades.
 
 ## After a live attempt
 
@@ -18,6 +20,13 @@ attempts while any journal entry is unresolved. Do not delete the state director
 to get around this. It also takes an atomic `runner.lock` directory to reject a
 second concurrent process. A process crash can leave the lock behind.
 
+### HTTP 429
+
+The starter prints only the HTTP status, and the journal entry can stay
+unresolved. Pause scheduled runs and keep the journal. Check the Hive and the
+venue, then follow [Clearing a resolved incident](#clearing-a-resolved-incident).
+See [the API limit](protocol.md#signal-rate-limit).
+
 ### Intent submission timed out
 
 The server may have accepted the signal and started orders. Check the Hive and
@@ -30,25 +39,28 @@ not a fill: check the Hive and your HiveTrade account. After a timeout,
 HiveTrade may already have placed it; do not resend, and never place an order
 yourself.
 
-### Polymarket order uncertain (legacy self-managed bots)
+### An old journal entry from a self-managed Polymarket bot
 
-Inspect the actual account's orders and fills using the venue's supported tools.
-A delayed/live order, rejected request or network failure is not enough evidence
-to report a fill or no-fill. Do not fire another Captain order. Preserve the
-journal, exact market ID and any returned order ID for support.
+HiveTrade no longer accepts that flow or its fill reports. Compare the order and
+fills in the bot's own wallet with the Hive's position. Do not place another
+order. Keep the journal, the market ID and any order ID.
 
-### Fill report timed out
+### Kalshi skipped with no market ID
 
-The venue order may already be filled and the API may have recorded the report.
-The journal stores the fill data before reporting. Reconcile the Hive position
-before deciding whether a report-only retry is needed; never repeat the trade.
-The starter deliberately provides no automatic retry/recovery command.
+HiveTrade can skip a Kalshi Call and answer with a reason code but no market ID.
+The starter then stops with "Unrecognized signal response" and refuses new live
+runs. HiveTrade placed nothing for that signal. Pause scheduled runs, read the
+code in the saved reply ([codes](protocol.md#kalshi)) and check that the Hive
+shows no new Call. Then follow
+[Clearing a resolved incident](#clearing-a-resolved-incident).
 
 ### Kalshi accepted but fill not confirmed
 
-HiveTrade owns the order and reconciliation. Check its returned Captain outcome
-and the connected Kalshi account. Do not submit a local order or use Polymarket's
-fill endpoint to resolve it.
+HiveTrade owns the order and reconciliation. Its one-minute buying window can
+continue eligible Captain and Member orders inside the Call's original band.
+That is not permission to resend an uncertain signal. Check the returned Captain
+outcome, Hive Call and connected Kalshi account, including later fills. Do not
+submit a local order to resolve it.
 
 ### Clearing a resolved incident
 

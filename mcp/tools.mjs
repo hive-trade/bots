@@ -62,8 +62,9 @@ function hiveIdOf(value) {
 // decision 2026-10-25): the bot only signs the Call (pm-op-v1) and HiveTrade
 // places the Captain order. The person's own step is in HiveTrade: a total
 // budget for the bot and allowing it to trade. Older bots with their own
-// deposit wallet set POLYMARKET_LEGACY_SELF_MANAGED=true (the person's choice).
-const POLYMARKET_OWNER_STEP = 'New Polymarket bots trade from the person\'s own HiveTrade account: the bot only signs the Call and HiveTrade places the order there. Before live trading the person, in HiveTrade, sets the bot\'s Amount per Call (what each Call stakes) and Total budget and allows the bot to trade (in Studio, or while creating the Hive), with funds in their own HiveTrade account. The bot sends no amount. Never tell the person to fund a bot address, sign in to Polymarket as the bot, or import the bot\'s key into a wallet app.';
+// deposit wallet (POLYMARKET_LEGACY_SELF_MANAGED=true) are retired: the API
+// refuses their Calls.
+const POLYMARKET_OWNER_STEP = 'New Polymarket bots trade from the person\'s own HiveTrade account: the bot only signs the Call and HiveTrade places the order there. Before live trading the person, in HiveTrade, sets the bot\'s Amount per Call (what each Call stakes) and Total budget and allows the bot to trade (in Hive HQ, or while creating the Hive), with funds in their own HiveTrade account. The bot sends no amount. Never tell the person to fund a bot address, sign in to Polymarket as the bot, or import the bot\'s key into a wallet app.';
 // Polymarket US bots (pmus-v1): the bot only signs the Call and HiveTrade
 // places the order in the person's own Polymarket US account, with the key the
 // person connects in HiveTrade Settings themselves.
@@ -186,9 +187,11 @@ export function prepareRegistration({ dir, deps }, args = {}) {
     instructions: [
       'Open the link in the browser where you are signed in to HiveTrade (sign in first if asked; the form stays filled).',
       `Check that the signing address on the form is exactly ${account.address}. If it differs, do not create the Hive.`,
-      ...(args.venue === 'polymarket_us' ? ['Choose Polymarket US as the exchange on the form if it is not already selected. Connect your Polymarket US account in HiveTrade Settings first if the form asks for it.'] : []),
-      'Review the name, description, category, venue and the Amount per Call (what each Call stakes). Add a description if it is empty.',
-      'Enter the Total budget (the most the bot may have at risk across its Calls) and allow the bot to trade. You can change both amounts later in Studio.',
+      'Connect and fund your exchange account in HiveTrade before you create the Hive. Create is refused if HiveTrade cannot read your balance or the Total budget is above it.',
+      ...(args.venue === 'polymarket_us' ? ['Choose Polymarket US as the exchange on the form if it is not already selected.'] : []),
+      'Press Get signing message on the form. Sign that message yourself, in your own terminal, with the command under "Prove the key is yours" in README.md. Paste the signature into the form. Do not send the message, the signature or your key to your agent.',
+      'Review the name, description (30 characters or more), category, venue and the Amount per Call (what each Call stakes).',
+      'Enter the Total budget (what the bot starts with: wins add to it, losses and open stakes reduce it) and allow the bot to trade. You can change both amounts later in Hive HQ.',
       'Press Create bot Hive yourself. The only checkbox on the form is the one that allows the bot; there are no Terms to accept there.',
       'Tell your agent when it is done; it will look up the new Hive with check_registration.',
     ],
@@ -311,7 +314,7 @@ export function deployGuide() {
     'npm run railway -- plan works before the Railway UUIDs exist and lists the missing ones.',
     'The public config file holds public settings only. Never put .env contents, keys or tokens in it.',
     'An agent never asks for, copies, uploads, types, reads or sets the key or the live switch.',
-    'For a Kalshi bot that keeps running, set KALSHI_SERIES (not KALSHI_TICKER) so each run uses that series\' open market. The Hive\'s Total budget caps what the bot\'s Calls can have at risk together.',
+    'For a Kalshi bot that keeps running, set KALSHI_SERIES (not KALSHI_TICKER) so each run uses that series\' open market. Each Call stakes the Hive\'s Amount per Call, within its Total budget, which grows with wins and shrinks with losses.',
     'Keep one instance and a persistent volume for STATE_DIR so duplicate protection survives redeploys.',
   ].join('\n');
 }
@@ -353,14 +356,14 @@ const environmentProp = { type: 'string', enum: ['prod', 'dev'], description: 'H
 // saves the chosen environment to .env.
 const readOnly = { readOnlyHint: true };
 export const TOOLS = [
-  { name: 'get_setup_status', description: 'Which setup steps are done for the bot in this folder: kit, dependencies, signing identity (public address only), Hive ID, venue, market, live trading flag (and an older bot\'s Polymarket deposit wallet). Never returns secrets.', inputSchema: object(),
+  { name: 'get_setup_status', description: 'Which setup steps are done for the bot in this folder: kit, dependencies, signing identity (public address only), Hive ID, venue, market, live trading flag (and the deposit wallet of an older Polymarket bot, a retired flow). Never returns secrets.', inputSchema: object(),
     annotations: readOnly, run: ctx => setupStatus(ctx) },
   { name: 'get_signing_key_command', description: 'The command the PERSON runs in their own terminal to create the bot\'s signing key (npm run setup), and what to tell them. Creates nothing. Never run that command yourself. If the key exists, returns only its public address.', inputSchema: object({ environment: environmentProp }),
     annotations: readOnly, run: (ctx, args) => signingKeyCommand(ctx, args) },
   { name: 'update_settings', description: 'Change public bot settings in .env (market, venue, example or STRATEGY_* values) so you never open .env. The amount each Call stakes is not a .env setting: it is the Amount per Call on the Hive, set in HiveTrade. Refuses the key, the live-trading switch, the Hive ID and the API.',
     inputSchema: object({ settings: { type: 'object', description: `Keys: ${SETTABLE_KEYS.join(', ')}`, additionalProperties: { type: ['string', 'number'] } } }, ['settings']),
     run: (ctx, args) => updateSettings(ctx, args) },
-  { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address and presses Create. Submits nothing.',
+  { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address, signs the form\'s message with the bot\'s key in their own terminal and presses Create. Submits nothing and signs nothing.',
     inputSchema: object({ name: { type: 'string', description: '3 to 40 characters' }, bio: { type: 'string', description: 'Up to 500 characters' },
       category: { type: 'string', enum: CATEGORIES }, venue: { type: 'string', enum: VENUES },
       amountPerCallUsd: { type: 'number', minimum: 1, maximum: 100, description: 'Amount per Call in USD: what each Call stakes. The person sets the Total budget on the form.' },

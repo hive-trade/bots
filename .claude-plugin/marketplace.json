@@ -9,7 +9,7 @@
     {
       "name": "hivetrade-bot",
       "source": "./",
-      "description": "Guided setup for your own HiveTrade bot, with a local MCP server that never handles your private key.",
+      "description": "Guided setup for your own HiveTrade bot, with a local MCP server that never shows or sends your private key.",
       "category": "development"
     }
   ]

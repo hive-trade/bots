@@ -1,3 +1,3 @@
 #!/usr/bin/env node
-// Compatibility command for the same validated wallet-binding flow.
+// RETIRED, like bind-wallet.mjs: the API refuses this registration.
 await import('./bind-wallet.mjs');

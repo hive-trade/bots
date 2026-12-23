@@ -16,8 +16,9 @@ an edge. These ideas demonstrate software interfaces only:
 Before implementing an idea, identify the exact market, resolution source,
 observation timestamp, price limit, budget, failure behavior and exit policy.
 Test stale data, inverted outcomes, missing books and settlement edge cases.
-Kalshi's HiveTrade bot interface currently accepts only the documented directional
-series; do not promise that an arbitrary category can be traded through it.
+On Kalshi, HiveTrade's bot API accepts only the
+[listed series](https://app.hivetrade.com/docs/run-a-bot/kalshi); do not promise
+that any other market can be traded through it.
 
 Keep the user's model and data in their own project. Do not fetch or publish
 HiveTrade's private built-in strategies as part of setup.

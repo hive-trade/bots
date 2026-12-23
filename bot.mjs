@@ -9,7 +9,7 @@ import { execute } from './lib/run.mjs';
 import { SafeError, stopMessage } from './lib/errors.mjs';
 import { isSupportedKalshiTicker, isSupportedKalshiSeries, kalshiSeriesOf, pickOpenMarket } from './lib/kalshi-markets.mjs';
 let stage = 'configuration';
-const OPERATOR_NOT_READY = 'This Hive does not trade from your HiveTrade account yet. In HiveTrade, open the bot in Studio, set its Amount per Call and Total budget and allow the bot to trade (the same step is part of creating the Hive), then run again. A bot created before this change: see "Older Polymarket bots" in the README.';
+const OPERATOR_NOT_READY = 'This Hive does not trade from your HiveTrade account yet. In HiveTrade, open the bot in Hive HQ, set its Amount per Call and Total budget and allow the bot to trade (the same step is part of creating the Hive), then run again. A bot created before this change: see "Older Polymarket bots" in the README.';
 const price = p => (Number.isFinite(p) ? `$${p.toFixed(3).replace(/0$/, '')}` : 'no ask');
 // The strategy may explain itself: `reasons` is a list of short text lines,
 // printed as TRACE lines so the person can see why the rule did or did not trade.
@@ -70,7 +70,7 @@ async function main() {
     signalStrength: cfg.strength, intent: true, nonce: randomUUID(), issuedAt: Date.now() };
   // A Call carries no amount: the bot sends the market, the side and a price
   // cap. Each Call stakes the Amount per Call set on your Hive in HiveTrade
-  // (when you create it, editable in Studio), within the Hive's Total budget.
+  // (when you create it, editable in Hive HQ), within the Hive's Total budget.
   if (cfg.venue === 'kalshi') {
     const cents = Math.floor((decision.maxPrice + 1e-12) * 100);
     if (cents < 1) throw new SafeError('Your strategy\'s maxPrice is under one cent, the lowest Kalshi price.');
