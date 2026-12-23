@@ -1,7 +1,11 @@
 # Agent setup instructions
 
-Read README.md, docs/protocol.md and docs/recovery.md. This is a public example
-repository. Build the user's strategy; do not fetch, reproduce, or imply access
+Read README.md (with its Compatibility section), docs/protocol.md and
+docs/recovery.md. The runner does not close Calls: the API refuses its unused
+requestExit helper. The signing helper does not support position disclosure. The
+API has both features; this starter does not.
+
+This is a public example repository. Build the user's strategy; do not fetch, reproduce, or imply access
 to HiveTrade's private production strategies, parameters or internal telemetry.
 
 For guided setup follow docs/agent-setup.md: never ask the person to paste a key;
@@ -9,8 +13,9 @@ never submit the Hive form for them.
 
 Environments: production = web https://app.hivetrade.com, API
 https://api.hivetrade.com (default); dev = web https://dev.hivetrade.com, API
-https://api-dev.hivetrade.com. Dev still trades real money on Polymarket and
-Kalshi; say so plainly, never call it test funds. Never mix environments.
+https://api-dev.hivetrade.com. Dev still trades real money on Polymarket,
+Polymarket US and Kalshi; say so plainly, never call it test funds. Never mix
+environments.
 
 Ask for venue, Hive name, exact market (a polymarket.com link is fine:
 `npm run find-market -- <link>` gives the market slug; an event link lists its
@@ -18,8 +23,10 @@ markets for the person to pick), category, strategy in plain language, the
 Amount per Call (what each Call stakes) and the Total budget, and local/hosted
 preference. A Call carries no amount: the bot sends the market, the side and a
 price cap, and each Call stakes the Amount per Call set on the Hive, within its
-Total budget. Both are set on the Hive at Create and editable in Studio, never
-in .env. Explain the example's limitations.
+Total budget. Both are set on the Hive at Create and editable in Hive HQ, never
+in .env. The Total budget is what the bot starts with: open stakes and losses
+reduce what is left, wins can grow it above the saved amount. Explain the
+example's limitations.
 Polymarket US (`VENUE=polymarket_us`, a separate exchange from Polymarket):
 `MARKET_SLUG` is a Polymarket US market slug (`npm run find-market -- <polymarket.us link>`,
 or `-- --us <slug>`); the person connects their own Polymarket US account in
@@ -40,20 +47,25 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    `update_settings`) and view them with `npm run settings`, which hides the key.
    Show only the public address. Never upload or commit credentials/state.
 2. Registration: build the pre-filled `/bots/new` link for the local signer
-   (MCP `prepare_registration`). The user opens it, checks the signing address,
-   and presses Create; you never submit it. Bot Hives have no agreement checkbox. Then read the Hive
-   ID with the signed lookup (MCP `check_registration`); if the API lacks it, ask
+   (MCP `prepare_registration`). The user connects and funds their exchange account
+   in HiveTrade first: Create is refused when HiveTrade cannot read the balance or
+   the Total budget is above it. Creating the Hive needs a signature from the bot's
+   key. Give the user [Prove the key is yours](README.md#prove-the-key-is-yours):
+   they compare the address with their setup output, get the signing message on the
+   form, sign it in their own terminal, paste the signature on the form and press
+   Create. Never run that signing command, never ask for the message or the
+   signature, and never submit the form. Then read the Hive ID with the signed lookup (MCP `check_registration`); if the API lacks it, ask
    for the ID the page showed (`set_hive_id`). The manual form is the fallback.
    The user performs account consent and the Kalshi or Polymarket US key connection. A new
    Polymarket bot trades from the user's own HiveTrade account: the bot only
    signs the Call and HiveTrade places the order. The user sets the Hive's
    Amount per Call and Total budget and allows the bot to trade in HiveTrade
-   (Studio, or while creating the Hive); you never do that step. Pass the
+   (Hive HQ, or while creating the Hive); you never do that step. Pass the
    Amount per Call to `prepare_registration` so the link fills it in; the user
    types the Total budget on the form. Never tell the user to fund a bot address,
    sign in to Polymarket as the bot, or import the bot's key into a wallet app.
-   Never set `POLYMARKET_LEGACY_SELF_MANAGED` for a new bot: it is only for
-   older bots that place their own orders. Never request a private key in chat.
+   Never set `POLYMARKET_LEGACY_SELF_MANAGED` or run `npm run bind-wallet`: the API
+   refuses that older flow. Never request a private key in chat.
 3. Implement the user's rule in strategy.mjs. Keep execution separate from the
    strategy. No copying built-in HiveTrade strategies or private code. Replace
    test/example-strategy.test.mjs with tests for the user's rule; the other test

@@ -1,4 +1,5 @@
-// LEGACY, older bots only (POLYMARKET_LEGACY_SELF_MANAGED=true). New Polymarket
+// RETIRED: the API refuses this registration (HTTP 410). It was for older bots
+// that placed their own orders (POLYMARKET_LEGACY_SELF_MANAGED=true). Polymarket
 // bots have no wallet of their own: HiveTrade places their orders in the owner's
 // own HiveTrade account.
 // Register the wallet: tell HiveTrade which Polymarket deposit wallet belongs

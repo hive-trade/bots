@@ -2,17 +2,50 @@
 
 `lib/protocol.mjs` defines the exact UTF-8 messages signed with EIP-191
 `personal_sign`. Newlines are LF, there is no trailing newline, numeric values
-use JavaScript decimal strings, and field order is fixed. Each signal/report uses
+use JavaScript decimal strings, and field order is fixed. Each signal uses
 a fresh UUID nonce and Unix milliseconds. Keep system time synchronized.
 
 Production origin: `https://api.hivetrade.com` (no trailing `/api`).
 Dev origin: `https://api-dev.hivetrade.com`. Hive and signer must match that environment.
+
+## Registration proof
+
+The signed-in owner uses the HiveTrade form for both requests. Keep account
+credentials out of the runner and agent. The MCP link only pre-fills the form.
+
+1. `POST /api/me/bots/signer-challenge` with `{ signerAddress }` returns
+   `signerAddress`, `message` and `expiresAt`. The message is bound to the
+   owner and address for ten minutes. The owner [signs the exact message
+   offline](../README.md#prove-the-key-is-yours) using EIP-191 `personal_sign`.
+2. `POST /api/me/bots` includes `signerAddress`, the unchanged message as
+   `signerChallenge` and its `signerSignature` alongside the Hive details.
+   A successful registration uses up the message. A signed lookup cannot replace
+   this step.
+
+| Code | Meaning |
+|---|---|
+| `SIGNER_PROOF_REQUIRED` | The message or the signature is missing. |
+| `SIGNER_CHALLENGE_EXPIRED`, `SIGNER_CHALLENGE_USED` | Get a new message and sign it. |
+| `SIGNER_CHALLENGE_INVALID` | The message was changed, or belongs to another account or address. |
+| `SIGNER_SIGNATURE_MISMATCH` | Another key made the signature. |
+| `SIGNER_REGISTERED` (409) | A bot Hive already uses this address. |
+| `BOT_BALANCE_UNAVAILABLE` (503) | HiveTrade cannot read the owner's balance on this exchange. Connect the account, or try again. |
+| `BOT_TOTAL_ABOVE_BALANCE` (409) | The Total budget is above the owner's money outside other budgets. |
 
 ## Registration lookup
 
 `POST /api/bot/whoami` with `{ issuedAt, signature }`, signing
 `hivetrade:bot-whoami:<issuedAt>`, returns the Hive that uses this signing address.
 See [agent setup](agent-setup.md#registration-protocol).
+
+## Signal rate limit
+
+The API accepts 60 signals per Hive per minute, counted after the signature is
+checked. Above that, `POST /api/bot/signal` answers `429 BOT_SIGNAL_RATE_LIMITED`
+with a `Retry-After` header. Nothing was placed and the nonce was not used. Wait
+that long, then sign a fresh signal if the Call still makes sense. A 429 without
+that code does not come from this limit. This starter does not read the code or
+the header: see [recovery](recovery.md#http-429).
 
 ## Common preflight
 
@@ -22,6 +55,7 @@ See [agent setup](agent-setup.md#registration-protocol).
 figures and limit nothing; do not show them as a limit. This does not reserve
 funds or guarantee acceptance. The API applies
 its other authentication, venue, balance, consent and execution gates on submit.
+Each signature works once: sign a new `issuedAt` for every read.
 
 It is also the status check after registration: it answers for the signer's own
 Hive even when that Hive is Private, which the public `GET /api/hives/<id>` cannot
@@ -60,12 +94,7 @@ carries two fields a bot can pace itself on:
   are still open. Members' copies are not included.
 
 The API accepts a signed Call for two minutes after its timestamp, and refuses
-one dated more than 30 seconds in the future. An HTTP 429 answer means the
-address sent too many requests in a short time: the request was refused before
-it was read, so no Call was made. Wait, for the number of seconds in the
-`Retry-After` header when there is one, then send it again. If the retry would
-fall outside the two-minute window, sign the Call again with a new timestamp and
-nonce.
+one dated more than 30 seconds in the future.
 
 ## Mode check
 
@@ -76,7 +105,8 @@ header, the message is `hivetrade:bot-config:<issuedAt>`). It answers
 `{ hiveId, venue, pmCaptainExecution, signalVersion }`. The declaration is part
 of the signed bytes; HiveTrade moves a Hive to `operator` only after its bot
 declared `pm-op-v1`. The runner signs a Polymarket Call only when the answer is
-`operator`.
+`operator`. `retired` means the Hive still uses the older flow and cannot make
+Calls: see [Older Polymarket bots](../README.md#polymarket).
 
 ## Polymarket (`pm-op-v1`, every new bot)
 
@@ -90,8 +120,9 @@ wallet, no order code and no Polymarket credentials on this path.
 `hiveId`, `venue: "polymarket"`, `conditionId`, `side`, `signalStrength`,
 `limitPrice`, `execution: "hivetrade-operator-v1"`, `nonce`, `issuedAt`, and
 `intent: true`. No `stakeUsd`. `limitPrice` is the highest price per share
-(strictly between 0 and 1, on the market's tick, at most 4 decimals); no Member
-copy pays more either. No `orderType`, `signedOrder` or `fillResult`; any of
+(strictly between 0 and 1, on the market's tick, at most 4 decimals). It also caps
+Mirror copies. An Inverse copy uses a separate cap based on the opposite
+side’s ask. No `orderType`, `signedOrder` or `fillResult`; any of
 them is refused (`400 PM_OP_SIGNAL_MALFORMED`). The signed message is:
 
 ```text
@@ -108,54 +139,90 @@ issuedAt:<issuedAt>
 intent:true
 ```
 
-Answers: `201` with the Call's `marketId` (an accepted Call is not a claim of
-a fill: check the Hive); `200 { skipped: true, code }` when HiveTrade skipped
-the Call and wrote nothing (for example `BOT_TOTAL_BUDGET_REACHED`, or
-`PM_OPERATOR_EXECUTION_NOT_ENABLED`); `409 PM_CAPTAIN_EXECUTED_BY_HIVETRADE`
-when the Hive trades from the owner's account and received another signal shape.
-A timeout is ambiguous: do not resend. HiveTrade may already have placed it.
+Answers:
 
-An early exit is `POST /api/bot/exit` with `{ request, signature }`, `request` =
-`{ hiveId, conditionId, side, execution: "hivetrade-operator-v1", nonce,
-issuedAt }`, signed over `HiveTrade bot exit pm-op-v1` / `hive:` / `venue:polymarket` /
-`condition:<lowercase>` / `side:` / `execution:hivetrade-operator-v1` / `nonce:` /
-`issuedAt:` (one per line, `lib/protocol.mjs` `exitMessage`). HiveTrade sells the
-Captain position and the Hive's Members. The one-shot runner does not use it.
+- `201` with the Call's `marketId`: the Call was made. This is not a claim of a
+  fill: check the Hive.
+- `200 { accepted: false, skipped: true, code }`: HiveTrade skipped the Call and
+  placed nothing. Codes include:
+  - `PM_CALL_ALREADY_OPEN` (with the open Call's `marketId`): the Hive already has
+    an open Call on this market. Wait until it settles or is closed.
+  - `BOT_OPERATOR_CONSENT_REQUIRED`: the bot is not allowed to trade from the
+    owner's account for its current amounts. `BOT_OPERATOR_REQUIRED`: the Hive has
+    no owner account. `PM_OPERATOR_EXECUTION_NOT_ENABLED`: HiveTrade has this kind
+    of bot trading switched off.
+  - `BOT_TOTAL_BUDGET_REACHED`, `OPERATOR_CAPACITY_SHORT`: the Total budget or the
+    owner's cash does not cover the Call. `BOT_AMOUNT_PER_CALL_UNAVAILABLE`,
+    `OPERATOR_CAPACITY_UNAVAILABLE`: HiveTrade has no usable Amount per Call, or
+    could not read the owner's cash.
+  - `PM_MARKET_UNRESOLVED`, `PM_MARKET_NOT_TRADABLE`, `PM_OP_BOOK_UNAVAILABLE`,
+    `PM_OP_PRICE_MOVED`: the market could not be found or traded, or its live
+    price is above your `limitPrice`.
+
+  Treat any other `code` the same way: nothing was placed for this signal.
+- `409 PM_CAPTAIN_EXECUTED_BY_HIVETRADE`: the signal used an older shape. Sign
+  `pm-op-v1`. `409 PM_CAPTAIN_MODE_RETIRED`: the Hive still uses the older flow.
+- `423 BOT_PAUSED`: the owner paused the bot. `409 HIVE_ARCHIVED`: the Hive is
+  archived and takes no new Call.
+
+A timeout is ambiguous: do not resend. HiveTrade may already have placed it.
 
 `signalStrength` is a fixed compatibility field of the signed message: always
 send `100`, as the example does. HiveTrade ignores its value. Each Member's copy
 is their own per-call budget, reduced only by their tier cap, what is left in
 their Hive budget, and the depth available inside the Call's price limit.
 
-## Polymarket legacy (older self-managed bots only)
+## Closing a Call
 
-Only a bot created before the change above, with
-`POLYMARKET_LEGACY_SELF_MANAGED=true`, uses this path. It goes away once every
-older bot has moved. The signal contains `hiveId`, `venue: "polymarket"`,
-`conditionId`, `side`, `signalStrength`, `stakeUsd`, `orderType: "marketable"`,
-`nonce`, `issuedAt`, and `intent: true`.
+A bot can close its Calls on Polymarket and Kalshi. **This starter has no helper
+for it.** Its unused `requestExit` and `exitMessage` functions sign an older
+message, which the API refuses with `410 PM_OP_EXIT_RETIRED`.
 
-Only an explicit `go: true` with a valid returned `id` authorizes the local Captain
-order. `go: false` means do not fire. A timeout is ambiguous; do not retry with a
-new nonce. The API may already have started follower orders.
+A custom bot sends `POST /api/bot/exit` with
+`{ "captainCloseProof": { "message": "<exact text>", "signature": "0x..." } }`.
+The bot's registered key signs the following EIP-191 text, with no trailing
+newline:
 
-The bot submits its own capped FAK BUY using its own deposit wallet. It then posts
-`{ fill, signature }` to `/api/bot/signal/<id>/fill`. The fill contains `hiveId`,
-`marketId`, `fillResult`, fresh `nonce` and `issuedAt`. Real fill quantities—not
-requested amounts—populate `filledUsd`, `sizeShares` and `avgPrice`.
+```text
+HiveTrade Captain Close v1
+hive:<hiveId>
+venue:polymarket
+condition:<lowercase-conditionId>
+side:<yes|no>
+nonce:<fresh-nonce>
+issuedAt:<Unix-ms>
+```
 
-The example reports only an explicit matched response with real quantities.
-Delayed/live responses, HTTP errors, network failures and malformed responses
-halt for reconciliation. An order ID alone is not evidence of a fill. API-owned
-follower orders can remain even when the Captain fails: never report a fabricated
-no-fill or assume everything was canceled.
+For Kalshi, the venue is `kalshi` and the market line is `ticker:<exact-ticker>`.
+The API accepts the message for two minutes after `issuedAt`. It names no Call
+ID: it closes the Hive's Calls on that market and side, oldest first, for the
+Captain and the Members. A Member whose own exit rule keeps a copy still holds it.
 
-Register the wallet (`npm run bind-wallet`, same as `npm run register-wallet`),
-for bots created before that, whose operator set up the wallet:
-`POST /api/admin/bot/register-wallet` with
-`{ hiveId, walletAddress, issuedAt, signature }`; sign
-`hivetrade:bot-register-wallet:<hiveId>:<lowercase-wallet>:<issuedAt>`.
-This route uses the bot signature despite its `/admin` prefix.
+Read the answer in this order:
+
+- `alreadyClosed`: there was nothing left to close.
+- Polymarket: `captain.verdict`. Kalshi: `closed`, `failed` and `exchangePaused`.
+- `vaultCopiesNotSold`: Member copies that a later Close can still sell.
+
+`409 BOT_CLOSE_NO_CALL` (Kalshi) and `409 PM_EXIT_NO_LIVE_LEG` (Polymarket) mean
+there is nothing to close on that market and side.
+`409 BOT_CLOSE_VENUE_NOT_SUPPORTED` means the exchange is Polymarket US, where
+bots cannot close Calls yet. After a timeout, check the Hive before another
+Close. Every attempt needs a fresh nonce and signature.
+
+## Optional position disclosure
+
+The API accepts `positionDisclosure: "holds" | "intends" | "none"` on a Call.
+It adds one signed line, `position:<value>`, right before `nonce:`. Without the
+field there is no such line. This starter does not sign it, so adding only the
+JSON field makes the signature invalid.
+
+## Retired Polymarket self-managed integration
+
+Bots that placed their own orders from their own wallet no longer work. The API
+refuses their signals, their fill reports and the wallet registration
+(`npm run bind-wallet`, `npm run register-wallet`). See
+[Older Polymarket bots](../README.md#polymarket).
 
 ## Kalshi
 
@@ -190,6 +257,19 @@ never holds that credential, places a second order, or posts a fill report. An
 `accepted: true` response is distinct from `captainFill.filled: true`. Unknown
 outcomes require checking the Hive and venue account.
 
+Other answers:
+
+- `200 { accepted: false, skipped: true, code }`, with no market ID: nothing was
+  placed. Codes include `KALSHI_BOT_CAPTAIN_CREDENTIAL_UNAVAILABLE` (no usable
+  Kalshi key is connected), `BOT_OPERATOR_CONSENT_REQUIRED`,
+  `BOT_TOTAL_BUDGET_REACHED`, `KALSHI_MARKET_CLOSED`, `KALSHI_BOT_PRICE_MOVED`,
+  `KALSHI_BOT_AMOUNT_BUYS_NOTHING` and `KALSHI_UNAVAILABLE`. This starter stops on
+  this answer: see [recovery](recovery.md#kalshi-skipped-with-no-market-id).
+- `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an open
+  Call on this market.
+- `400 KALSHI_BOT_TICKER_UNSUPPORTED`: the series is not on the list above.
+- `423 BOT_PAUSED` and `409 HIVE_ARCHIVED`: as on Polymarket.
+
 ## Polymarket US (`pmus-v1`)
 
 Polymarket US is a separate exchange from Polymarket, with its own accounts and
@@ -209,7 +289,7 @@ no Polymarket US key, places no order and posts no fill report.
   with an API key the owner creates at Polymarket US and enters there
   themselves. That key never goes in `.env`, in chat or in the bot.
 - The Hive's Amount per Call and Total budget are set, and the bot is allowed to
-  trade (while creating the Hive, or later in Studio). The money is in the
+  trade (while creating the Hive, or later in Hive HQ). The money is in the
   owner's own Polymarket US account.
 
 There is no mode check: the runner does not call `GET /api/bot/config` on this
