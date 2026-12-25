@@ -8,9 +8,16 @@ test('the README prompt asks for the market, keeps the key with the person, and 
   // Must stay identical to the HiveTrade docs prompt (app.hivetrade.com/docs/run-a-bot/one-prompt).
   // Whitespace-insensitive: rewrapping a line must not hide a missing phrase.
   const prompt = read('README.md').match(/```text\n(Set up my own HiveTrade bot[\s\S]*?)```/)[1].replace(/\s+/g, ' ');
-  for (const phrase of ['Polymarket, Polymarket US or Kalshi', 'my own trading rule in my own words', 'the exact market it trades', 'I will run it myself', 'Never run it yourself, never open .env',
+  for (const phrase of ['First ask me: do you already have your own strategy or code?', 'It can trade many markets. Do not ask me for a rule or for one market, and do not change what my code decides.',
+    'every Call stakes the same Amount per Call', 'a Kalshi bot can only trade the listed series',
+    'Polymarket, Polymarket US or Kalshi', 'my own trading rule in my own words', 'the exact market it trades', 'I will run it myself', 'Never run it yourself, never open .env',
     'Implement exactly my rule', 'decision trace', 'Do not suggest, rank or improve strategies or markets', 'Never turn on real trading unless I clearly ask you to.']) {
     assert.ok(prompt.includes(phrase), phrase);
+  }
+});
+test('no doc brings back the old $100 limit or says the kit cannot close a Call', () => {
+  for (const file of ['README.md', 'AGENTS.md', 'docs/agent-setup.md', 'docs/protocol.md', 'docs/recovery.md', 'skills/hivetrade-bot/SKILL.md', 'mcp/tools.mjs']) {
+    assert.doesNotMatch(read(file), /\b1 to 100\b|between 1 and 100|cannot close a Call(?! on Polymarket US)|does not close Calls/, file);
   }
 });
 test('no doc tells anyone to tick an agreement, import the key into a wallet, or sign in to Polymarket as the bot', () => {

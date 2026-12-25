@@ -9,14 +9,20 @@ Trades execute in participants' own venue accounts. Trading fees apply.
 
 ## Compatibility
 
-Reviewed against HiveTrade's bot API code on 23 December 2026. No live order was
+Reviewed against HiveTrade's bot API code on 25 December 2026. No live order was
 placed for this review.
 
 - **Works:** Calls on Polymarket (`pm-op-v1`), Kalshi (`kalshi-v2`) and
   Polymarket US (`pmus-v1`).
-- **Not in this kit:** closing a Call. The unused `requestExit` helper signs a
-  retired message that the API refuses with `410 PM_OP_EXIT_RETIRED`. A custom
-  bot must send the [current Close](docs/protocol.md#closing-a-call).
+- **Works:** closing a Call on Polymarket and Kalshi. On Polymarket US, HiveTrade
+  does not take a bot's Close yet: close the Call yourself in Hive HQ. This kit still
+  counts that market as called, so your bot calls each Polymarket US market once.
+- **Not possible:** a different stake per Call. Every Call stakes the Hive's Amount
+  per Call. A strategy with several sizes needs one bot Hive, with its own folder
+  and key, for each size.
+- **Kalshi:** only markets in the [listed series](https://app.hivetrade.com/docs/run-a-bot/kalshi).
+- **Hosting:** the [Railway helper](docs/railway.md) runs only the one-market bot
+  (`npm start`). Run a program of your own on a computer or server you manage.
 - **Not in this kit:** the optional [position disclosure](docs/protocol.md#optional-position-disclosure).
 - **No helper:** you sign the registration message with the command in
   [Prove the key is yours](#prove-the-key-is-yours).
@@ -33,19 +39,27 @@ Codex, Cursor, Hermes Agent). Step-by-step for beginners: https://app.hivetrade.
 
 ```text
 Set up my own HiveTrade bot using https://github.com/hive-trade/bots.
-I'm new to this, so explain each step in plain words.
+Explain each step in plain words.
 1. Clone the repository into a new folder, then read README.md and AGENTS.md.
-2. Ask me a few questions: Polymarket, Polymarket US or Kalshi, my bot's
-   name, my own trading rule in my own words, the exact market it trades (a
-   link is fine), the Amount per Call (what each Call stakes) and the Total
-   budget for the Hive, and whether it should run on this computer or on a
-   server.
+2. First ask me: do you already have your own strategy or code?
+   - If I do, ask where it is and connect it to sendCall and closeCall in
+     lib/calls.mjs. It can trade many markets. Do not ask me for a rule or for
+     one market, and do not change what my code decides.
+   - If I don't, ask me for my own trading rule in my own words and the exact
+     market it trades (a link is fine).
+   Then ask me: Polymarket, Polymarket US or Kalshi, my bot's name, the Amount
+   per Call (what each Call stakes) and the Total budget for the Hive, and
+   whether it should run on this computer or on a server.
+   Before you build anything, tell me if my strategy needs something HiveTrade
+   does not do: every Call stakes the same Amount per Call, a Kalshi bot can
+   only trade the listed series, and the server setup in this repository runs
+   only the one-market bot, not a program of my own.
 3. Tell me the command that creates the bot's signing key. I will run it myself
    and give you only the public address it prints. Never run it yourself, never
    open .env, and never ask me for the private key.
-4. Implement exactly my rule, run the tests, and show me a dry run with its
-   decision trace. Do not suggest, rank or improve strategies or markets:
-   choosing what to trade is my decision.
+4. Implement exactly my rule or connect exactly my code, run the tests, and
+   show me a dry run with its decision trace. Do not suggest, rank or improve
+   strategies or markets: choosing what to trade is my decision.
 5. Give me a pre-filled "Create a bot Hive" link. I will check the signing
    address, sign the page's message with the bot's key myself, and press
    Create myself.
@@ -54,6 +68,63 @@ Never turn on real trading unless I clearly ask you to.
 ```
 
 Using Claude Code? Install the plugin below and ask it to "set up my HiveTrade bot".
+
+## Already have a strategy? Send Calls from your own code
+
+Your code decides, and `lib/calls.mjs` does the rest, on as many markets as you
+like. It checks the market, signs the Call, sends it and remembers it, so the same
+Call never goes out twice.
+
+```js
+import { createBot } from './lib/calls.mjs';
+const bot = createBot();
+
+await bot.readMarket('KXNFLGAME-...');        // { question, yesAsk, noAsk, ... }
+await bot.sendCall({ market: 'KXNFLGAME-...', side: 'yes', maxPrice: 0.55 });
+await bot.closeCall({ market: 'KXNFLGAME-...' });
+bot.openCalls();                              // Calls this bot made and has not closed
+```
+
+`market` is the Kalshi ticker, or the market slug on Polymarket and Polymarket US.
+`maxPrice` is the highest price per share the Call may pay. There is no amount:
+each Call stakes the Hive's Amount per Call.
+
+| Answer | Meaning |
+|---|---|
+| `{ accepted: true, marketId }` | The Call was made. This is not a claim of a fill: check the Hive. `filled: true` is added when HiveTrade confirms one right away. |
+| `{ skipped: true, code }` | This request placed nothing. Your code can go on with its other markets. `ALREADY_CALLED`, `CALL_ALREADY_OPEN` and `PM_CALL_ALREADY_OPEN` mean an earlier Call on this market is still open. |
+| `{ closed: true }` | Nothing is left to sell. The market can be called again. With the code `PM_EXIT_MARKET_NOT_OPEN`, the market is over and any shares you hold settle by themselves. |
+| `{ closed: false, code }` | Some of it is, or may be, still held: close again later. `NOT_RECORDED_YET` means HiveTrade shows no purchase yet, which can last up to an hour after the Call. After `NOT_KNOWN` or `NO_ANSWER`, check the Hive first. |
+| `{ dryRun: true }` | Live trading is off. Nothing was signed or sent. |
+
+`sendCall` throws `Unresolved` when it is not known whether the Call was made. The
+bot then sends no Call on any market until you have [checked](docs/recovery.md).
+
+Start from [`examples/many-markets/bot.mjs`](examples/many-markets/bot.mjs), a
+loop with one function to fill in. `npm run dry-run -- <your file>` never sends
+anything; `node --env-file=.env <your file>` sends real Calls once live trading is
+on. Run one program per bot folder at a time.
+
+**Python or another language?** Run the command below from your program and read
+the one line of JSON it prints. The answers are the same.
+
+```bash
+npm run --silent call -- send KXNFLGAME-... yes 0.55
+npm run --silent call -- close KXNFLGAME-...
+npm run --silent call -- open
+```
+
+```python
+import json, subprocess
+def hivetrade(*args):
+    run = subprocess.run(["npm", "run", "--silent", "call", "--", *map(str, args)],
+                         cwd="my-bot", capture_output=True, text=True)
+    if run.returncode: raise RuntimeError(run.stderr)   # not sent, or unknown: read it
+    return json.loads(run.stdout)
+hivetrade("send", "KXNFLGAME-...", "yes", 0.55)
+```
+
+Add `--dry-run` to keep a command a dry run even when live trading is on. Send one command at a time.
 
 ## Install as a Claude Code plugin
 
@@ -83,7 +154,8 @@ In Claude Code without the plugin: `claude mcp add hivetrade-bot -- node mcp/ser
 1. **You:** run `npm run setup` in your own terminal, in the bot folder. It saves
    the bot's signing key in `.env` and prints only its public address. Give that
    address to your agent. Your agent never runs this command and never opens `.env`.
-2. **Agent:** writes your strategy, runs the tests and a dry run.
+2. **Agent:** writes your strategy or connects the code you already have, runs the
+   tests and a dry run.
 3. **Agent:** prepares a pre-filled "Create a bot Hive" link.
 4. **You:** connect and fund your exchange account in HiveTrade first
    ([why](#2-register-the-hive)). Open the link, check the address,
@@ -113,9 +185,12 @@ Details, the tool reference and troubleshooting: [Set up with an AI agent](docs/
 - Local key creation, spending checks, persistent duplicate prevention,
   and tests that do not place real trades.
 
-The runner checks **one exact market once, then exits**. Start here before adding
-market discovery or a timed loop. It does not manage exits, wrapping, redemption,
-or a portfolio. Polymarket positions sit in your own HiveTrade account and
+- [Functions](#already-have-a-strategy-send-calls-from-your-own-code) that send and
+  close Calls on many markets from your own code.
+
+`npm start` checks **one exact market once with `strategy.mjs`, then exits**. Your
+own program can watch many markets and close Calls instead. Neither does wrapping
+or redemption. Polymarket positions sit in your own HiveTrade account and
 settle there; Kalshi and Polymarket US settle in your account with them.
 
 ## 1. Install and create an identity
@@ -234,7 +309,7 @@ the bot sends no amount with its Calls.
   Amount per Call is left, the Call stakes what is left if that still meets the
   exchange minimum, and is skipped otherwise.
 
-The runner submits at most one Call per run. HiveTrade can place follow-up
+HiveTrade can place follow-up
 orders for that Call for about a minute on Polymarket and Kalshi. Keep the
 journal so the kit can prevent duplicate attempts. Older settings (`STAKE_USD`,
 `MAX_STAKE_USD`, `KALSHI_CONTRACTS`) are ignored, with a warning.
@@ -295,7 +370,7 @@ do not add a second local Kalshi order or a Polymarket-style fill report.
 
 **Event link or market slug?** A Polymarket *event* page
 (`polymarket.com/event/<event>`) can hold many Yes/No *markets*, and each market
-has its own slug. The bot trades exactly one market, so `MARKET_SLUG` must be a
+has its own slug. `npm start` trades exactly one market, so `MARKET_SLUG` must be a
 market slug. Paste the link into `npm run find-market -- <link>` (MCP tool
 `find_market`): if the link points at one market it prints `MARKET_SLUG=...`, its
 status and Polymarket's end date; if it is an event, it lists the event's open
