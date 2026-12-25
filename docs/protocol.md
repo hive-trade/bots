@@ -44,8 +44,8 @@ The API accepts 60 signals per Hive per minute, counted after the signature is
 checked. Above that, `POST /api/bot/signal` answers `429 BOT_SIGNAL_RATE_LIMITED`
 with a `Retry-After` header. Nothing was placed and the nonce was not used. Wait
 that long, then sign a fresh signal if the Call still makes sense. A 429 without
-that code does not come from this limit. This starter does not read the code or
-the header: see [recovery](recovery.md#http-429).
+that code does not come from this limit. This starter saves the wait in its journal
+and sends nothing until it is over: see [recovery](recovery.md#http-429).
 
 ## Common preflight
 
@@ -174,11 +174,12 @@ their Hive budget, and the depth available inside the Call's price limit.
 
 ## Closing a Call
 
-A bot can close its Calls on Polymarket and Kalshi. **This starter has no helper
-for it.** Its unused `requestExit` and `exitMessage` functions sign an older
-message, which the API refuses with `410 PM_OP_EXIT_RETIRED`.
+A bot can close its Calls on Polymarket and Kalshi. In this starter, use
+`closeCall` in `lib/calls.mjs` or `npm run call -- close <market>`. An older copy's
+`requestExit` signs a retired message, which the API refuses with
+`410 PM_OP_EXIT_RETIRED`.
 
-A custom bot sends `POST /api/bot/exit` with
+The bot sends `POST /api/bot/exit` with
 `{ "captainCloseProof": { "message": "<exact text>", "signature": "0x..." } }`.
 The bot's registered key signs the following EIP-191 text, with no trailing
 newline:
@@ -254,8 +255,9 @@ https://app.hivetrade.com/docs/run-a-bot/kalshi pass the API's gate.
 
 HiveTrade owns execution through the operator's connected credential. The runner
 never holds that credential, places a second order, or posts a fill report. An
-`accepted: true` response is distinct from `captainFill.filled: true`. Unknown
-outcomes require checking the Hive and venue account.
+`accepted: true` response is distinct from `captainFill.filled: true`: the Call was
+made, and HiveTrade keeps buying for up to a minute. When the owner's Kalshi account
+is in a vault, this answer never carries a fill. Check the Hive for the outcome.
 
 Other answers:
 
@@ -263,8 +265,7 @@ Other answers:
   placed. Codes include `KALSHI_BOT_CAPTAIN_CREDENTIAL_UNAVAILABLE` (no usable
   Kalshi key is connected), `BOT_OPERATOR_CONSENT_REQUIRED`,
   `BOT_TOTAL_BUDGET_REACHED`, `KALSHI_MARKET_CLOSED`, `KALSHI_BOT_PRICE_MOVED`,
-  `KALSHI_BOT_AMOUNT_BUYS_NOTHING` and `KALSHI_UNAVAILABLE`. This starter stops on
-  this answer: see [recovery](recovery.md#kalshi-skipped-with-no-market-id).
+  `KALSHI_BOT_AMOUNT_BUYS_NOTHING` and `KALSHI_UNAVAILABLE`.
 - `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an open
   Call on this market.
 - `400 KALSHI_BOT_TICKER_UNSUPPORTED`: the series is not on the list above.

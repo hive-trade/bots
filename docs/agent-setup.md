@@ -20,8 +20,7 @@ below. Then ask your agent to "set up my HiveTrade bot". Hermes Agent takes the
 same server and skill with two commands, see [Hermes Agent](#hermes-agent). Other
 agents can use the same server, see [Other MCP clients](#other-mcp-clients).
 
-Before you add closing or position disclosure to the runner, read
-[Compatibility](../README.md#compatibility).
+What a bot can and cannot do on HiveTrade: [Compatibility](../README.md#compatibility).
 
 ## Who does what
 
@@ -29,7 +28,7 @@ Before you add closing or position disclosure to the runner, read
 |---|---|
 | Clone the kit and install dependencies | Agent |
 | Create the bot's signing key: run `npm run setup` in your own terminal (the key stays in `.env`; it prints only the public address, which you give to the agent) | You |
-| Write your strategy in `strategy.mjs`, with tests | Agent |
+| Write your strategy in `strategy.mjs`, or [connect the code you already have](../README.md#already-have-a-strategy-send-calls-from-your-own-code), with tests | Agent |
 | Run the tests and a dry run | Agent |
 | Prepare the pre-filled "Create a bot Hive" link | Agent |
 | Connect and fund your exchange account in HiveTrade, before creating the Hive | You |
@@ -50,9 +49,12 @@ Before you add closing or position disclosure to the runner, read
    `.env` with permissions `0600` and prints only the public signing address. Give
    that address to the agent. The agent never runs this command and never opens
    `.env`. Keep a private backup of `.env`.
-4. **Strategy.** The agent calls `list_strategies`, writes your rule in
+4. **Strategy.** If you already have code, the agent connects it to the functions in
+   `lib/calls.mjs`, which send and close Calls on many markets, and leaves what your
+   code decides unchanged. Otherwise it calls `list_strategies`, writes your rule in
    `strategy.mjs`, adds tests, and sets the market in `.env`.
-5. **Dry run.** The agent calls `dry_run` (or runs `npm run dry-run`). Live
+5. **Dry run.** The agent calls `dry_run` (or runs `npm run dry-run`, with
+   `-- <file>` for your own program). Live
    trading is forced off and the run gets no key. It needs no Hive ID, so it
    works before registration.
 6. **Registration link.** The agent calls `prepare_registration` with the name,
@@ -99,7 +101,7 @@ Code project folder, else the current directory.
 | `get_setup_status` | Reports which steps are done: kit, dependencies, `.env` and whether it is private, public signing address, venue, environment, Hive ID, the deposit wallet of an older Polymarket bot (a retired flow), market, live trading flag, and the next step. | none | Return a key or any other secret. |
 | `get_signing_key_command` | Returns the command the person runs in their own terminal (`npm run setup`, or `npm run setup -- --dev`) and what to tell them. If the key exists, returns only its public address. | `environment` (optional) | Create a key, run a command, or show the key. |
 | `update_settings` | Changes public settings in `.env`: venue, market, example and `STRATEGY_*` values. The amount each Call stakes is not in `.env`: it is the Hive's Amount per Call. | `settings` (object, required) | Write the key, the live-trading switch, the Hive ID or the API. |
-| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `category` (one of the form's categories), `amountPerCallUsd` (1 to 100, what each Call stakes), `environment` (`prod` or `dev`) | Sign the registration proof. Submit the form. Switch environment for a bot that already has a Hive ID. |
+| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `category` (one of the form's categories), `amountPerCallUsd` (1 or more, what each Call stakes), `environment` (`prod` or `dev`) | Sign the registration proof. Submit the form. Switch environment for a bot that already has a Hive ID. |
 | `check_registration` | Asks HiveTrade, with a request signed by the bot's key, whether the Hive exists. On success writes `BOT_HIVE_ID`, `BOT_API_URL` and `VENUE` to `.env`. | `environment` (optional) | Retry on its own, or change `.env` when the lookup fails. |
 | `set_hive_id` | Writes `BOT_HIVE_ID` to `.env`. For when the automatic lookup is unavailable. | `hiveId` (whole number, 1 or more, required) | Write any other setting. |
 | `get_bot_status` | Confirms the Hive with requests signed by the bot's key (`/api/bot/budget`, `/api/bot/whoami`), so it works for a Private Hive: name, handle, venue, Amount per Call, open Calls, paused. Adds member count and last Call when the Hive is public. | `environment` (optional) | Return the key, or change `.env`. |
