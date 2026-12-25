@@ -241,6 +241,19 @@ test('Polymarket: "nothing to sell" soon after a Call is not a Close, because a 
   assert.deepEqual(await bot.closeCall({ market: 'my-market' }), { closed: true, code: 'PM_EXIT_MARKET_NOT_OPEN' });
 });
 
+test('Polymarket: "nothing to sell" about a Call this bot did not make is not known to be closed', async t => {
+  for (const nothing of [() => refused(409, 'PM_EXIT_NO_LIVE_LEG'), () => ({ ok: true, alreadyClosed: true })]) {
+    const w = world({ signal: () => ({ accepted: true, marketId: 9 }), exit: nothing }); let clock = 1_800_000_000_000;
+    const bot = live(t, w, { VENUE: 'polymarket' }, folder(t), () => clock);
+    assert.deepEqual(await bot.closeCall({ market: 'my-market', side: 'yes' }), { closed: false, code: 'NOT_KNOWN' });
+    await bot.sendCall({ market: 'my-market', side: 'no', maxPrice: 0.5 });
+    assert.deepEqual(await bot.closeCall({ market: 'my-market', side: 'yes' }), { closed: false, code: 'NOT_KNOWN' }, 'its own Call is on the other side');
+    clock += 60 * 60_000;
+    assert.equal((await bot.closeCall({ market: 'my-market' })).closed, true);
+    assert.equal((await bot.closeCall({ market: 'my-market', side: 'no' })).closed, true, 'closing its own closed Call again');
+  }
+});
+
 test('a --dry-run that npm keeps for itself is still a dry run', async t => {
   const w = world(); const bot = live(t, w, { npm_config_dry_run: 'true' });
   assert.deepEqual(await bot.sendCall({ market: A, side: 'yes', maxPrice: 0.5 }), { dryRun: true });

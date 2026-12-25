@@ -157,15 +157,10 @@ export function prepareRegistration({ dir, deps }, args = {}) {
   const environment = pickEnvironment(args.environment, env);
   const params = new URLSearchParams({ name });
   if (bio) params.set('bio', bio);
-  const wanted = args.categories ?? (args.category !== undefined && args.category !== '' ? [args.category] : []);
-  if (!Array.isArray(wanted) || wanted.length > 4) throw new Error('categories must be a list of at most four');
-  const categories = wanted.map(name => {
-    const category = CATEGORIES.find(c => c.toLowerCase() === String(name).trim().toLowerCase());
-    if (!category) throw new Error(`Every category must be one of: ${CATEGORIES.join(', ')}`);
-    return category;
-  });
-  for (const category of new Set(categories)) {
-    params.append('category', category);
+  if (args.category !== undefined && args.category !== '') {
+    const category = CATEGORIES.find(c => c.toLowerCase() === String(args.category).trim().toLowerCase());
+    if (!category) throw new Error(`category must be one of: ${CATEGORIES.join(', ')}`);
+    params.set('category', category);
   }
   params.set('venue', args.venue);
   params.set('signer', account.address);
@@ -371,7 +366,7 @@ export const TOOLS = [
     run: (ctx, args) => updateSettings(ctx, args) },
   { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address, signs the form\'s message with the bot\'s key in their own terminal and presses Create. Submits nothing and signs nothing.',
     inputSchema: object({ name: { type: 'string', description: '3 to 40 characters' }, bio: { type: 'string', description: 'Up to 500 characters' },
-      categories: { type: 'array', items: { type: 'string', enum: CATEGORIES }, minItems: 1, maxItems: 4, description: 'Up to four. People find the Hive under all of them, and the first shows on its card. They do not limit what the bot trades.' }, venue: { type: 'string', enum: VENUES },
+      category: { type: 'string', enum: CATEGORIES }, venue: { type: 'string', enum: VENUES },
       amountPerCallUsd: { type: 'number', minimum: 1, description: 'Amount per Call in USD: what each Call stakes. The person sets the Total budget on the form.' },
       environment: environmentProp }, ['name', 'venue']),
     run: (ctx, args) => prepareRegistration(ctx, args) },

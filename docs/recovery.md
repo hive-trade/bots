@@ -67,7 +67,8 @@ for the outcome, and never place an order yourself to make up for it.
 no buyer, the exchange paused, or Members' copies left to sell (`copiesLeft`). Close
 again after a pause; each Close is a new signed message. `NOT_RECORDED_YET` means
 HiveTrade shows no purchase for a Call less than an hour old. That does not prove your
-account bought nothing, so keep closing. After `NO_ANSWER`, check the Hive before you
+account bought nothing, so keep closing. `NOT_KNOWN` means HiveTrade shows nothing to
+sell for a Call this bot did not make: check the Hive. After `NO_ANSWER`, check the Hive before you
 close again. The market takes no new Call from this kit until a Close
 answers `{ closed: true }`.
 
@@ -85,7 +86,8 @@ The kit cannot tell whether that Call was made, so a person has to look.
 5. Start your program again.
 
 The market still counts as called. If the Call was never made, `closeCall` on that
-market frees it (Polymarket and Kalshi). On Polymarket US a market stays called.
+market frees it (Polymarket and Kalshi). For the first hour after the Call it answers
+`NOT_RECORDED_YET`, so close again later. On Polymarket US a market stays called.
 
 If `state/runner.lock` is left over from a crash, remove it only after making sure no
 other run is going. Restore the same journal volume after deployments. Two volumes for

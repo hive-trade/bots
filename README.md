@@ -92,9 +92,9 @@ each Call stakes the Hive's Amount per Call.
 | Answer | Meaning |
 |---|---|
 | `{ accepted: true, marketId }` | The Call was made. This is not a claim of a fill: check the Hive. `filled: true` is added when HiveTrade confirms one right away. |
-| `{ skipped: true, code }` | This request placed nothing. Your code can go on with its other markets. `ALREADY_CALLED` and `CALL_ALREADY_OPEN` mean an earlier Call on this market is still open. |
+| `{ skipped: true, code }` | This request placed nothing. Your code can go on with its other markets. `ALREADY_CALLED`, `CALL_ALREADY_OPEN` and `PM_CALL_ALREADY_OPEN` mean an earlier Call on this market is still open. |
 | `{ closed: true }` | Nothing is left to sell. The market can be called again. With the code `PM_EXIT_MARKET_NOT_OPEN`, the market is over and any shares you hold settle by themselves. |
-| `{ closed: false, code }` | Some of it is, or may be, still held: close again later. `NOT_RECORDED_YET` means HiveTrade shows no purchase yet, which can last up to an hour after the Call. After `NO_ANSWER`, check the Hive first. |
+| `{ closed: false, code }` | Some of it is, or may be, still held: close again later. `NOT_RECORDED_YET` means HiveTrade shows no purchase yet, which can last up to an hour after the Call. After `NOT_KNOWN` or `NO_ANSWER`, check the Hive first. |
 | `{ dryRun: true }` | Live trading is off. Nothing was signed or sent. |
 
 `sendCall` throws `Unresolved` when it is not known whether the Call was made. The

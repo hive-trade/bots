@@ -31,7 +31,7 @@ sizes need one bot Hive, with its own folder and key, per size), a Kalshi market
 outside the listed series, a bot's Close on Polymarket US, or hosting for a program
 of their own (the Railway helper runs only the one-market bot).
 
-Then ask for venue, Hive name, categories (up to four), the
+Then ask for venue, Hive name, category, the
 Amount per Call (what each Call stakes) and the Total budget, and local/hosted
 preference. A Call carries no amount: the bot sends the market, the side and a
 price cap, and each Call stakes the Amount per Call set on the Hive, within its

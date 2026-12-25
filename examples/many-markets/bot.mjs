@@ -25,7 +25,9 @@ let stopped = false;
 // Let a Call that is on its way finish: a run killed halfway needs a manual check.
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { stopped = true; console.log('Stopping.'); });
 
-const over = new Set();
+// One "closed" answer can be a passing gap, so a market is dropped after five in a row.
+const closedInARow = new Map();
+const over = { has: name => closedInARow.get(name) >= 5 };
 do {
   for (const name of MARKETS) {
     if (stopped || over.has(name)) continue;
@@ -33,6 +35,7 @@ do {
     try {
       const open = bot.openCalls().find(call => call.market === name);
       const market = await bot.readMarket(name);
+      closedInARow.delete(name);
       deciding = true;
       const decision = await decide(market, open);
       deciding = false;
@@ -42,7 +45,7 @@ do {
     } catch (error) {
       console.error(stopMessage(name, error, { stateDir: bot.cfg.stateDir, strategyStage: deciding }));
       if (error instanceof Unresolved) { stopped = true; process.exitCode = 1; } // A person has to check first.
-      if (error instanceof MarketClosed) over.add(name);
+      if (error instanceof MarketClosed) closedInARow.set(name, (closedInARow.get(name) ?? 0) + 1);
     }
   }
   if (!bot.cfg.live || MARKETS.every(name => over.has(name))) break; // A dry run does one round.

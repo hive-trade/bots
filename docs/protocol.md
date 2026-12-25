@@ -162,6 +162,8 @@ Answers:
   Treat any other `code` the same way: nothing was placed for this signal.
 - `409 PM_CAPTAIN_EXECUTED_BY_HIVETRADE`: the signal used an older shape. Sign
   `pm-op-v1`. `409 PM_CAPTAIN_MODE_RETIRED`: the Hive still uses the older flow.
+- `409 VAULT_MARKET_NOT_TRADED`: the vault holding the owner's account cannot trade
+  this market.
 - `423 BOT_PAUSED`: the owner paused the bot. `409 HIVE_ARCHIVED`: the Hive is
   archived and takes no new Call.
 
@@ -273,8 +275,6 @@ Other answers:
 - `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an open
   Call on this market.
 - `400 KALSHI_BOT_TICKER_UNSUPPORTED`: the series is not on the list above.
-- `409 VAULT_MARKET_NOT_TRADED`: the vault holding the owner's account cannot trade
-  this market.
 - `423 BOT_PAUSED` and `409 HIVE_ARCHIVED`: as on Polymarket.
 
 ## Polymarket US (`pmus-v1`)
