@@ -15,11 +15,14 @@ placed for this review.
 - **Works:** Calls on Polymarket (`pm-op-v1`), Kalshi (`kalshi-v2`) and
   Polymarket US (`pmus-v1`).
 - **Works:** closing a Call on Polymarket and Kalshi. On Polymarket US, HiveTrade
-  does not take a bot's Close yet: close the Call yourself in HiveTrade.
+  does not take a bot's Close yet: close the Call yourself in Hive HQ. This kit still
+  counts that market as called, so your bot calls each Polymarket US market once.
 - **Not possible:** a different stake per Call. Every Call stakes the Hive's Amount
   per Call. A strategy with several sizes needs one bot Hive, with its own folder
   and key, for each size.
 - **Kalshi:** only markets in the [listed series](https://app.hivetrade.com/docs/run-a-bot/kalshi).
+- **Hosting:** the [Railway helper](docs/railway.md) runs only the one-market bot
+  (`npm start`). Run a program of your own on a computer or server you manage.
 - **Not in this kit:** the optional [position disclosure](docs/protocol.md#optional-position-disclosure).
 - **No helper:** you sign the registration message with the command in
   [Prove the key is yours](#prove-the-key-is-yours).
@@ -48,8 +51,9 @@ Explain each step in plain words.
    per Call (what each Call stakes) and the Total budget for the Hive, and
    whether it should run on this computer or on a server.
    Before you build anything, tell me if my strategy needs something HiveTrade
-   does not do: every Call stakes the same Amount per Call, and a Kalshi bot
-   can only trade the listed series.
+   does not do: every Call stakes the same Amount per Call, a Kalshi bot can
+   only trade the listed series, and the server setup in this repository runs
+   only the one-market bot, not a program of my own.
 3. Tell me the command that creates the bot's signing key. I will run it myself
    and give you only the public address it prints. Never run it yourself, never
    open .env, and never ask me for the private key.
@@ -87,10 +91,10 @@ each Call stakes the Hive's Amount per Call.
 
 | Answer | Meaning |
 |---|---|
-| `{ accepted: true, marketId }` | The Call was made. This is not a claim of a fill: check the Hive. |
-| `{ skipped: true, code }` | Nothing was placed on this market. Your code can go on with the others. |
-| `{ closed: true }` | Nothing is left to sell. The market can be called again. |
-| `{ closed: false, code }` | Some of it is still held. Close again later. After `NO_ANSWER`, check the Hive first. |
+| `{ accepted: true, marketId }` | The Call was made. This is not a claim of a fill: check the Hive. `filled: true` is added when HiveTrade confirms one right away. |
+| `{ skipped: true, code }` | This request placed nothing. Your code can go on with its other markets. `ALREADY_CALLED` and `CALL_ALREADY_OPEN` mean an earlier Call on this market is still open. |
+| `{ closed: true }` | Nothing is left to sell. The market can be called again. With the code `PM_EXIT_MARKET_NOT_OPEN`, the market is over and any shares you hold settle by themselves. |
+| `{ closed: false, code }` | Some of it is, or may be, still held: close again later. `NOT_RECORDED_YET` means HiveTrade shows no purchase yet, which can last up to an hour after the Call. After `NO_ANSWER`, check the Hive first. |
 | `{ dryRun: true }` | Live trading is off. Nothing was signed or sent. |
 
 `sendCall` throws `Unresolved` when it is not known whether the Call was made. The
@@ -120,8 +124,7 @@ def hivetrade(*args):
 hivetrade("send", "KXNFLGAME-...", "yes", 0.55)
 ```
 
-Add `--dry-run` right after `call --` to keep a command a dry run even when live
-trading is on. Send one command at a time.
+Add `--dry-run` to keep a command a dry run even when live trading is on. Send one command at a time.
 
 ## Install as a Claude Code plugin
 

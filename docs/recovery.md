@@ -15,9 +15,11 @@ Do not equate `accepted` or an order ID with a completed fill.
 
 The kit never sends a second Call on a market while the first is open, and refuses
 ALL new Calls while it is not known whether an earlier one was made. Do not delete
-the state directory to get around this. A Call HiveTrade skipped or refused with one
-of its [documented codes](protocol.md) placed nothing: it is saved with its code and
-blocks nothing. A Close is never held back. It also takes an atomic `runner.lock` directory to reject a
+the state directory to get around this. A Call HiveTrade skipped (`skipped: true`) or
+refused with `BOT_SIGNAL_RATE_LIMITED`, `CALL_ALREADY_OPEN`,
+`KALSHI_BOT_TICKER_UNSUPPORTED`, `VAULT_MARKET_NOT_TRADED`, `BOT_PAUSED` or
+`HIVE_ARCHIVED` placed nothing: it is saved with its code and blocks nothing. Any
+other refusal stops new Calls until you have looked. A Close is never held back. It also takes an atomic `runner.lock` directory to reject a
 second concurrent process. A process crash can leave the lock behind.
 
 ### HTTP 429
@@ -63,18 +65,31 @@ for the outcome, and never place an order yourself to make up for it.
 
 `closeCall` answers `{ closed: false, code }` while some of the Call is still held:
 no buyer, the exchange paused, or Members' copies left to sell (`copiesLeft`). Close
-again after a pause; each Close is a new signed message. After `NO_ANSWER`, check the
-Hive before you close again. The market takes no new Call from this kit until a Close
+again after a pause; each Close is a new signed message. `NOT_RECORDED_YET` means
+HiveTrade shows no purchase for a Call less than an hour old. That does not prove your
+account bought nothing, so keep closing. After `NO_ANSWER`, check the Hive before you
+close again. The market takes no new Call from this kit until a Close
 answers `{ closed: true }`.
 
-### Clearing a resolved incident
+### Start again after an unknown outcome
 
-Only after checking both HiveTrade and the venue, back up the journal and record
-what actually happened. A qualified operator can mark that entry `complete` with
-a reconciliation note. Keep its market key to prevent duplicate submissions. If the
-Call was never made, `closeCall` on that market frees it.
-Remove a stale lock only after confirming no other process is running. Restore
-the same journal volume after deployments. Multiple independent volumes are not safe.
+The kit cannot tell whether that Call was made, so a person has to look.
+
+1. Stop your program.
+2. Open your Hive in HiveTrade and your account on the exchange. Was the Call made,
+   and did it buy anything?
+3. Copy `state/journal.json` somewhere safe. Never delete the original.
+4. In `state/journal.json`, find the entry for that market whose `status` is not
+   `"complete"`. Change it to `"complete"` and add a line such as
+   `"note": "checked on 25 December: the Call was made"`. Change nothing else.
+5. Start your program again.
+
+The market still counts as called. If the Call was never made, `closeCall` on that
+market frees it (Polymarket and Kalshi). On Polymarket US a market stays called.
+
+If `state/runner.lock` is left over from a crash, remove it only after making sure no
+other run is going. Restore the same journal volume after deployments. Two volumes for
+one bot are not safe.
 
 ## Scope of verification
 

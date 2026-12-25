@@ -5,7 +5,7 @@
 //   npm run --silent call -- close <market> [yes|no]
 //   npm run --silent call -- open
 //
-// Add --dry-run after `--` to keep it a dry run whatever .env says. The answers
+// Add --dry-run to keep it a dry run whatever .env says. The answers
 // are the ones in lib/calls.mjs. Exit code 1 means there is no answer: read stderr.
 import { createBot } from '../lib/calls.mjs';
 import { SafeError, stopMessage } from '../lib/errors.mjs';

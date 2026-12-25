@@ -13,7 +13,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { createBot } from '../lib/calls.mjs';
 import { closeMessage, jsonRequest, signalMessage } from '../lib/protocol.mjs';
 import { execute, readCloseReply } from '../lib/run.mjs';
-import { HttpError, Unresolved } from '../lib/errors.mjs';
+import { MarketClosed, HttpError, Unresolved } from '../lib/errors.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Public deterministic test key, never funded or used on a network.
@@ -108,7 +108,7 @@ test('an HTTP refusal keeps the status, the code and the wait, and nothing else 
 
 const CONDITION = `0x${'Ab'.repeat(32)}`;
 // Kalshi, Polymarket and HiveTrade, as far as these functions read them.
-function world({ signal = () => made(7), exit = () => ({ ok: true, failed: 0 }) } = {}) {
+function world({ signal = () => made(7), exit = () => ({ ok: true, closed: 1, failed: 0 }) } = {}) {
   const posts = []; let inFlight = 0; let most = 0;
   const request = async (url, body) => {
     if (url.endsWith('/builder-config')) return { kalshiApiBase: 'https://api.elections.kalshi.com/trade-api/v2' };
@@ -129,8 +129,8 @@ function world({ signal = () => made(7), exit = () => ({ ok: true, failed: 0 }) 
   const fetchImpl = async () => ({ ok: true, json: async () => ({ hiveId: 42, pmCaptainExecution: 'operator' }) });
   return { request, fetchImpl, posts, sent: path => posts.filter(p => p.path === path), most: () => most };
 }
-function live(t, w, env = {}, stateDir = folder(t)) {
-  return createBot({ ...w, log: () => {}, env: { VENUE: 'kalshi', BOT_HIVE_ID: '42', BOT_LIVE_TRADING_ENABLED: 'true', BOT_PRIVATE_KEY: KEY, STATE_DIR: stateDir, ...env } });
+function live(t, w, env = {}, stateDir = folder(t), now = Date.now) {
+  return createBot({ ...w, now, log: () => {}, env: { VENUE: 'kalshi', BOT_HIVE_ID: '42', BOT_LIVE_TRADING_ENABLED: 'true', BOT_PRIVATE_KEY: KEY, STATE_DIR: stateDir, ...env } });
 }
 
 test('one bot sends Calls on many markets at once, one signed request at a time', async t => {
@@ -191,7 +191,7 @@ test('a Close signs HiveTrade\'s exact text, then the market can be called again
 });
 
 test('Polymarket: a Call and a Close by market slug; the Close names the condition in lower case', async t => {
-  const w = world({ signal: () => ({ accepted: true, marketId: 9, captain: { verdict: 'filled' } }), exit: () => ({ ok: true, captain: { verdict: 'filled' } }) });
+  const w = world({ signal: () => ({ accepted: true, marketId: 9, captain: { verdict: 'filled' } }), exit: () => ({ ok: true, captain: { verdict: 'filled', legs: [{ positionId: 1, outcome: 'closed' }] } }) });
   const bot = live(t, w, { VENUE: 'polymarket' });
   assert.equal((await bot.sendCall({ market: 'my-market', side: 'yes', maxPrice: 0.456 })).marketId, 9);
   assert.equal(w.sent('/api/bot/signal')[0].body.signal.limitPrice, 0.45);
@@ -202,22 +202,65 @@ test('Polymarket: a Call and a Close by market slug; the Close names the conditi
 });
 
 test('a Close that did not sell everything, or got no answer, keeps the Call open and can be sent again', async t => {
-  const answers = [{ ok: true, closed: 1, failed: 2, vaultCopiesNotSold: 2 }, { ok: true, closed: 0, failed: 1, exchangePaused: { code: 'KALSHI_EXCHANGE_PAUSED', reason: 'x' } }, new Error('timeout'), refused(401, null), refused(409, 'BOT_CLOSE_NO_CALL')];
+  const answers = [{ ok: true, closed: 1, failed: 2, vaultCopiesNotSold: 2 }, { ok: true, closed: 0, failed: 1, exchangePaused: { code: 'KALSHI_EXCHANGE_PAUSED', reason: 'x' } }, new Error('timeout'), refused(401, null), { ok: true, closed: 0, failed: 0 }, { ok: true, alreadyClosed: true }];
   const w = world({ exit: () => answers.shift() }); const bot = live(t, w);
   await bot.sendCall({ market: A, side: 'yes', maxPrice: 0.5 });
-  for (const expected of [{ closed: false, code: 'NOT_ALL_SOLD', copiesLeft: 2 }, { closed: false, code: 'KALSHI_EXCHANGE_PAUSED' }, { closed: false, code: 'NO_ANSWER' }, { closed: false, code: 'HTTP_401' }]) {
+  for (const expected of [{ closed: false, code: 'NOT_ALL_SOLD', copiesLeft: 2 }, { closed: false, code: 'KALSHI_EXCHANGE_PAUSED' }, { closed: false, code: 'NO_ANSWER' }, { closed: false, code: 'HTTP_401' }, { closed: false, code: 'NOT_ALL_SOLD' }]) {
     assert.deepEqual(await bot.closeCall({ market: A }), expected);
     assert.equal(bot.openCalls().length, 1);
   }
-  assert.deepEqual(await bot.closeCall({ market: A }), { closed: true, code: 'BOT_CLOSE_NO_CALL' });
+  assert.deepEqual(await bot.closeCall({ market: A }), { closed: true });
   assert.deepEqual(bot.openCalls(), []);
-  assert.equal(new Set(w.sent('/api/bot/exit').map(p => p.body.captainCloseProof.message)).size, 5, 'a fresh message every time');
+  assert.equal(new Set(w.sent('/api/bot/exit').map(p => p.body.captainCloseProof.message)).size, 6, 'a fresh message every time');
 });
 
 test('Close answers: only a full sale counts as closed', () => {
-  for (const [venue, reply, closed] of [['kalshi', { ok: true, alreadyClosed: true }, true], ['kalshi', { ok: true, closed: 2, failed: 0 }, true], ['kalshi', { ok: true }, false], ['kalshi', null, false],
-    ['polymarket', { ok: true, captain: { verdict: 'filled' } }, true], ['polymarket', { ok: true, captain: { verdict: 'partial' } }, false], ['polymarket', { ok: true, captain: { verdict: 'filled' }, vaultCopiesNotSold: 1 }, false],
+  for (const [venue, reply, closed] of [['kalshi', { ok: true, alreadyClosed: true }, true], ['kalshi', { ok: true, closed: 2, failed: 0 }, true], ['kalshi', { ok: true }, false], ['kalshi', { ok: true, closed: 0, failed: 0 }, false], ['kalshi', null, false],
+    ['polymarket', { ok: true, captain: { verdict: 'filled', legs: [{ positionId: 1, outcome: 'closed' }] } }, true], ['polymarket', { ok: true, captain: { verdict: 'filled', legs: [] } }, false], ['polymarket', { ok: true, captain: { verdict: 'filled' } }, false], ['polymarket', { ok: true, captain: { verdict: 'partial' } }, false], ['polymarket', { ok: true, captain: { verdict: 'filled', legs: [{ positionId: 1, outcome: 'closed' }] }, vaultCopiesNotSold: 1 }, false],
     ['polymarket', { ok: false, skipped: true, code: 'PM_OPERATOR_UNSIGNABLE' }, false]]) assert.equal(readCloseReply(venue, reply).closed, closed, JSON.stringify(reply));
+});
+
+test('Polymarket: "nothing to sell" soon after a Call is not a Close, because a purchase can be recorded late', async t => {
+  for (const nothing of [() => refused(409, 'PM_EXIT_NO_LIVE_LEG'), () => refused(409, 'BOT_CLOSE_NO_CALL'), () => ({ ok: true, alreadyClosed: true })]) {
+    let clock = 1_800_000_000_000; let answer = nothing;
+    const w = world({ signal: () => ({ accepted: true, marketId: 9 }), exit: () => answer() });
+    const bot = live(t, w, { VENUE: 'polymarket' }, folder(t), () => clock);
+    await bot.sendCall({ market: 'my-market', side: 'yes', maxPrice: 0.5 });
+    clock += 59 * 60_000;
+    assert.deepEqual(await bot.closeCall({ market: 'my-market' }), { closed: false, code: 'NOT_RECORDED_YET' });
+    assert.equal(bot.openCalls().length, 1, 'the bot keeps closing');
+    answer = () => ({ ok: true, captain: { verdict: 'filled', legs: [{ positionId: 1, outcome: 'closed' }] } });
+    assert.deepEqual(await bot.closeCall({ market: 'my-market' }), { closed: true }, 'the purchase was recorded, and this Close sold it');
+    await bot.sendCall({ market: 'my-market', side: 'yes', maxPrice: 0.5 });
+    answer = nothing; clock += 60 * 60_000;
+    assert.equal((await bot.closeCall({ market: 'my-market' })).closed, true, 'an hour later there is nothing');
+    assert.deepEqual(bot.openCalls(), []);
+  }
+  const w = world({ signal: () => ({ accepted: true, marketId: 9 }), exit: () => refused(409, 'PM_EXIT_MARKET_NOT_OPEN') }); const bot = live(t, w, { VENUE: 'polymarket' });
+  await bot.sendCall({ market: 'my-market', side: 'yes', maxPrice: 0.5 });
+  assert.deepEqual(await bot.closeCall({ market: 'my-market' }), { closed: true, code: 'PM_EXIT_MARKET_NOT_OPEN' });
+});
+
+test('a --dry-run that npm keeps for itself is still a dry run', async t => {
+  const w = world(); const bot = live(t, w, { npm_config_dry_run: 'true' });
+  assert.deepEqual(await bot.sendCall({ market: A, side: 'yes', maxPrice: 0.5 }), { dryRun: true });
+  assert.deepEqual(await bot.closeCall({ market: A, side: 'yes' }), { dryRun: true });
+  assert.deepEqual(w.posts, []);
+});
+
+test('a Call is built only from a whole market, never from a half-made one', async t => {
+  const w = world(); const bot = live(t, w); const market = await bot.readMarket(A);
+  await assert.rejects(bot.sendCall({ market: { id: A }, side: 'yes', maxPrice: 0.5 }), /Name the market/);
+  await assert.rejects(bot.sendCall({ market: { ...market, ticker: B }, side: 'yes', maxPrice: 0.5 }), /Name the market/);
+  assert.equal(w.posts.length, 0);
+  assert.equal((await bot.sendCall({ market, side: 'yes', maxPrice: 0.5 })).accepted, true);
+});
+
+test('a finished market is told apart on every exchange, so a loop can drop it', async t => {
+  await assert.rejects(live(t, world()).readMarket('KXNFLGAME-OVER'), MarketClosed);
+  const request = async url => (url.includes('gamma-api') ? [] : { market: { slug: 'my-market', active: false, closed: true } });
+  await assert.rejects(live(t, { ...world(), request }, { VENUE: 'polymarket' }).readMarket('my-market'), MarketClosed);
+  await assert.rejects(live(t, { ...world(), request }, { VENUE: 'polymarket_us' }).readMarket('my-market'), MarketClosed);
 });
 
 test('Polymarket US takes no Close from a bot, and an unknown Call needs its side', async t => {

@@ -58,7 +58,7 @@ What a bot can and cannot do on HiveTrade: [Compatibility](../README.md#compatib
    trading is forced off and the run gets no key. It needs no Hive ID, so it
    works before registration.
 6. **Registration link.** The agent calls `prepare_registration` with the name,
-   venue and, optionally, description, category, Amount per Call and environment.
+   venue and, optionally, description, up to four categories, Amount per Call and environment.
    It gives you a link such as
    `https://app.hivetrade.com/bots/new?name=…&venue=kalshi&signer=0x…&maxStake=…&from=agent`.
    Nothing is submitted.
@@ -101,7 +101,7 @@ Code project folder, else the current directory.
 | `get_setup_status` | Reports which steps are done: kit, dependencies, `.env` and whether it is private, public signing address, venue, environment, Hive ID, the deposit wallet of an older Polymarket bot (a retired flow), market, live trading flag, and the next step. | none | Return a key or any other secret. |
 | `get_signing_key_command` | Returns the command the person runs in their own terminal (`npm run setup`, or `npm run setup -- --dev`) and what to tell them. If the key exists, returns only its public address. | `environment` (optional) | Create a key, run a command, or show the key. |
 | `update_settings` | Changes public settings in `.env`: venue, market, example and `STRATEGY_*` values. The amount each Call stakes is not in `.env`: it is the Hive's Amount per Call. | `settings` (object, required) | Write the key, the live-trading switch, the Hive ID or the API. |
-| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `category` (one of the form's categories), `amountPerCallUsd` (1 or more, what each Call stakes), `environment` (`prod` or `dev`) | Sign the registration proof. Submit the form. Switch environment for a bot that already has a Hive ID. |
+| `prepare_registration` | Builds the pre-filled "Create a bot Hive" link for this bot's signing address. Saves `BOT_API_URL` for the chosen environment. | `name` (3 to 40 characters, required), `venue` (`polymarket`, `polymarket_us` or `kalshi`, required), `bio` (up to 500 characters), `categories` (up to four of the form's categories), `amountPerCallUsd` (1 or more, what each Call stakes), `environment` (`prod` or `dev`) | Sign the registration proof. Submit the form. Switch environment for a bot that already has a Hive ID. |
 | `check_registration` | Asks HiveTrade, with a request signed by the bot's key, whether the Hive exists. On success writes `BOT_HIVE_ID`, `BOT_API_URL` and `VENUE` to `.env`. | `environment` (optional) | Retry on its own, or change `.env` when the lookup fails. |
 | `set_hive_id` | Writes `BOT_HIVE_ID` to `.env`. For when the automatic lookup is unavailable. | `hiveId` (whole number, 1 or more, required) | Write any other setting. |
 | `get_bot_status` | Confirms the Hive with requests signed by the bot's key (`/api/bot/budget`, `/api/bot/whoami`), so it works for a Private Hive: name, handle, venue, Amount per Call, open Calls, paused. Adds member count and last Call when the Hive is public. | `environment` (optional) | Return the key, or change `.env`. |

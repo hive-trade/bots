@@ -206,7 +206,11 @@ Read the answer in this order:
 - `vaultCopiesNotSold`: Member copies that a later Close can still sell.
 
 `409 BOT_CLOSE_NO_CALL` (Kalshi) and `409 PM_EXIT_NO_LIVE_LEG` (Polymarket) mean
-there is nothing to close on that market and side.
+HiveTrade shows nothing to close on that market and side. On Polymarket, a purchase
+can be recorded some time after the Call when the owner's account is in a vault, so
+soon after a Call this does not prove that nothing is held: send another Close later.
+`alreadyClosed` can be about an earlier Call on the same market.
+`409 PM_EXIT_MARKET_NOT_OPEN` means the market is over and held shares settle.
 `409 BOT_CLOSE_VENUE_NOT_SUPPORTED` means the exchange is Polymarket US, where
 bots cannot close Calls yet. After a timeout, check the Hive before another
 Close. Every attempt needs a fresh nonce and signature.
@@ -269,6 +273,8 @@ Other answers:
 - `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an open
   Call on this market.
 - `400 KALSHI_BOT_TICKER_UNSUPPORTED`: the series is not on the list above.
+- `409 VAULT_MARKET_NOT_TRADED`: the vault holding the owner's account cannot trade
+  this market.
 - `423 BOT_PAUSED` and `409 HIVE_ARCHIVED`: as on Polymarket.
 
 ## Polymarket US (`pmus-v1`)

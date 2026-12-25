@@ -54,7 +54,9 @@ Then ask, reusing anything already said:
    HiveTrade account) or **Polymarket US** (`VENUE=polymarket_us`, a separate
    exchange: HiveTrade places the order in the user's own Polymarket US account,
    which the user connects in HiveTrade Settings with a key they create there).
-2. Bot name (3 to 40 characters), a description (30 to 500 characters), and a category.
+2. Bot name (3 to 40 characters), a description (30 to 500 characters), and up to four
+   categories. The description and the categories are for people who find the Hive:
+   they do not change what the bot trades.
 3. The user's own rule in their words, and the exact market (a link is fine).
    For Polymarket or Polymarket US, run `find_market` (or `npm run find-market -- <link>`): an
    event link can hold many markets; show the list and let the user pick. Tell
@@ -133,7 +135,7 @@ reads "the Amount per Call set on your Hive"), or `SKIP: your rule did not selec
 
 ## 5. Registration link
 
-`prepare_registration` with name, bio, category, venue, `amountPerCallUsd` and
+`prepare_registration` with name, bio, categories, venue, `amountPerCallUsd` and
 environment. Before the user opens the link, they connect and fund their exchange
 account in HiveTrade ([steps](../../README.md#3-complete-venue-setup)): Create is
 refused when HiveTrade cannot read the balance or the Total budget is above it.
