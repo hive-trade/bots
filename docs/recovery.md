@@ -65,7 +65,7 @@ order. Keep the journal, the market ID and any order ID.
 
 ### Stopped by a Kalshi skip or a missing fill in an older copy
 
-Copies from before 25 December 2026 stopped on a Kalshi Call that HiveTrade skipped,
+Copies from before 27 December 2026 stopped on a Kalshi Call that HiveTrade skipped,
 and on one it accepted without reporting a fill. Update the kit and keep the
 journal: the saved answer is read again, and entries that are clear stop blocking.
 
