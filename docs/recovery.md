@@ -17,10 +17,25 @@ The kit never sends a second Call on a market while the first is open, and refus
 ALL new Calls while it is not known whether an earlier one was made. Do not delete
 the state directory to get around this. A Call HiveTrade skipped (`skipped: true`) or
 refused with `BOT_SIGNAL_RATE_LIMITED`, `CALL_ALREADY_OPEN`,
-`KALSHI_BOT_TICKER_UNSUPPORTED`, `VAULT_MARKET_NOT_TRADED`, `BOT_PAUSED` or
-`HIVE_ARCHIVED` placed nothing: it is saved with its code and blocks nothing. Any
-other refusal stops new Calls until you have looked. A Close is never held back. It also takes an atomic `runner.lock` directory to reject a
+`KALSHI_BOT_TICKER_UNSUPPORTED`, `VAULT_MARKET_NOT_TRADED`, `BOT_PAUSED`,
+`HIVE_ARCHIVED`, `CAPTAIN_IDENTITY_REQUIRED`, `bot_signer_lookup_unavailable` or
+`bot_pause_lookup_unavailable` placed nothing: it is saved with its code and blocks
+nothing. Any other refusal stops new Calls until you have looked. A Close is never
+held back. The kit also takes an atomic `runner.lock` directory to reject a
 second concurrent process. A process crash can leave the lock behind.
+
+### The Hive's Captain has to verify their identity
+
+`CAPTAIN_IDENTITY_REQUIRED` means HiveTrade takes no new Call on this Hive until its
+Captain has verified their identity in HiveTrade. Nothing was placed, and every
+market gets the same answer until then.
+
+### HTTP 503
+
+`bot_signer_lookup_unavailable` and `bot_pause_lookup_unavailable` mean HiveTrade
+could not check the bot's signing address, or whether the bot is paused. It refused
+the Call before placing anything, and your code can decide again later. Any other
+503 is treated like a timeout, below.
 
 ### HTTP 429
 

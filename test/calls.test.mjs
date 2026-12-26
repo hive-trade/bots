@@ -68,7 +68,8 @@ test('the per-Hive rate limit is remembered across restarts, and nothing is sent
 });
 
 test('a 429 or another refusal without its documented code and status stays unknown', async t => {
-  for (const error of [refused(429, null, 20_000), refused(429, 'TOO_MANY_REQUESTS'), refused(503, 'BOT_SIGNAL_RATE_LIMITED'), refused(400, 'CALL_ALREADY_OPEN'), refused(401, null)]) {
+  for (const error of [refused(429, null, 20_000), refused(429, 'TOO_MANY_REQUESTS'), refused(503, 'BOT_SIGNAL_RATE_LIMITED'), refused(400, 'CALL_ALREADY_OPEN'), refused(401, null),
+    refused(503, 'CAPTAIN_IDENTITY_REQUIRED'), refused(500, 'bot_pause_lookup_unavailable'), refused(503, null)]) {
     const send = runner(t);
     await assert.rejects(send(A, error), Unresolved);
     await assert.rejects(send(B, () => assert.fail('no request')), Unresolved);
@@ -76,10 +77,32 @@ test('a 429 or another refusal without its documented code and status stays unkn
 });
 
 test('documented refusals place nothing and block nothing', async t => {
-  for (const [status, code] of [[409, 'CALL_ALREADY_OPEN'], [400, 'KALSHI_BOT_TICKER_UNSUPPORTED'], [409, 'VAULT_MARKET_NOT_TRADED'], [423, 'BOT_PAUSED'], [409, 'HIVE_ARCHIVED']]) {
+  for (const [status, code] of [[409, 'CALL_ALREADY_OPEN'], [400, 'KALSHI_BOT_TICKER_UNSUPPORTED'], [409, 'VAULT_MARKET_NOT_TRADED'], [423, 'BOT_PAUSED'], [409, 'HIVE_ARCHIVED'],
+    [409, 'CAPTAIN_IDENTITY_REQUIRED'], [503, 'bot_signer_lookup_unavailable'], [503, 'bot_pause_lookup_unavailable']]) {
     const send = runner(t);
     assert.deepEqual(await send(A, refused(status, code)), { skipped: true, code });
     assert.deepEqual(await send(B, made(7)), { marketId: 7, accepted: true });
+  }
+});
+
+test('the two refusals HiveTrade names in `error` place nothing; any other 503 stays unknown', async t => {
+  const real = globalThis.fetch; t.after(() => { globalThis.fetch = real; });
+  const send = (dir, ticker, status, body) => {
+    globalThis.fetch = async () => new Response(JSON.stringify(body), { status });
+    return runner(t, dir)(ticker, null, { request: jsonRequest });
+  };
+  for (const code of ['bot_signer_lookup_unavailable', 'bot_pause_lookup_unavailable']) {
+    const dir = folder(t);
+    assert.deepEqual(await send(dir, A, 503, { error: code }), { skipped: true, code });
+    assert.deepEqual(journal(dir)[0].refusal, { status: 503, code });
+    assert.deepEqual(await send(dir, B, 200, made(7)), { marketId: 7, accepted: true });
+    assert.deepEqual(await send(dir, A, 200, made(8)), { marketId: 8, accepted: true }, 'your code may decide again on the same market');
+  }
+  for (const [status, body] of [[503, { error: 'Service unavailable' }], [503, { error: ['bot_pause_lookup_unavailable'] }], [503, { error: 'bot_pause_lookup_unavailable', code: 'INTERNAL' }],
+    [503, { error: 'bot_pause_lookup_unavailable', code: 7 }], [503, null], [502, { error: 'bot_pause_lookup_unavailable' }]]) {
+    const dir = folder(t);
+    await assert.rejects(send(dir, A, status, body), Unresolved, JSON.stringify([status, body]));
+    await assert.rejects(send(dir, B, 200, made(7)), Unresolved);
   }
 });
 

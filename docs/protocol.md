@@ -166,6 +166,11 @@ Answers:
   this market.
 - `423 BOT_PAUSED`: the owner paused the bot. `409 HIVE_ARCHIVED`: the Hive is
   archived and takes no new Call.
+- `409 CAPTAIN_IDENTITY_REQUIRED`: the Hive takes no new Call until its Captain has
+  verified their identity in HiveTrade.
+- `503` with `error` set to `bot_signer_lookup_unavailable` or
+  `bot_pause_lookup_unavailable`, and no `code`: HiveTrade could not check the bot,
+  and placed nothing. Any other 503 is ambiguous, like a timeout.
 
 A timeout is ambiguous: do not resend. HiveTrade may already have placed it.
 
@@ -275,7 +280,8 @@ Other answers:
 - `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an open
   Call on this market.
 - `400 KALSHI_BOT_TICKER_UNSUPPORTED`: the series is not on the list above.
-- `423 BOT_PAUSED` and `409 HIVE_ARCHIVED`: as on Polymarket.
+- `423 BOT_PAUSED`, `409 HIVE_ARCHIVED`, `409 CAPTAIN_IDENTITY_REQUIRED` and the two
+  named `503` answers: as on Polymarket.
 
 ## Polymarket US (`pmus-v1`)
 
@@ -376,7 +382,8 @@ Answers:
 - `409 CALL_ALREADY_OPEN` (with the open Call's `id`): the Hive already has an
   open Call on this market. `423 BOT_PAUSED`: the owner paused the bot. `401`: a
   stale, future-dated, replayed or badly signed signal. `400`: a malformed signal,
-  or a Hive that is not a Polymarket US bot Hive.
+  or a Hive that is not a Polymarket US bot Hive. `409 HIVE_ARCHIVED`,
+  `409 CAPTAIN_IDENTITY_REQUIRED` and the two named `503` answers: as on Polymarket.
 
 A timeout is ambiguous: do not resend. HiveTrade may already have placed it. The
 example keeps the journal entry unresolved, as on every other path.

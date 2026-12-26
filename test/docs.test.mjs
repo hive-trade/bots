@@ -9,7 +9,7 @@ test('the README prompt asks for the market, keeps the key with the person, and 
   // Whitespace-insensitive: rewrapping a line must not hide a missing phrase.
   const prompt = read('README.md').match(/```text\n(Set up my own HiveTrade bot[\s\S]*?)```/)[1].replace(/\s+/g, ' ');
   for (const phrase of ['First ask me: do you already have your own strategy or code?', 'It can trade many markets. Do not ask me for a rule or for one market, and do not change what my code decides.',
-    'every Call stakes the same Amount per Call', 'a Kalshi bot can only trade the listed series',
+    'every Call stakes the same Amount per Call', 'a Kalshi bot can only trade the listed series', 'a Polymarket US bot cannot sell early',
     'Polymarket, Polymarket US or Kalshi', 'my own trading rule in my own words', 'the exact market it trades', 'I will run it myself', 'Never run it yourself, never open .env',
     'Implement exactly my rule', 'decision trace', 'Do not suggest, rank or improve strategies or markets', 'Never turn on real trading unless I clearly ask you to.']) {
     assert.ok(prompt.includes(phrase), phrase);

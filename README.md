@@ -52,8 +52,9 @@ Explain each step in plain words.
    whether it should run on this computer or on a server.
    Before you build anything, tell me if my strategy needs something HiveTrade
    does not do: every Call stakes the same Amount per Call, a Kalshi bot can
-   only trade the listed series, and the server setup in this repository runs
-   only the one-market bot, not a program of my own.
+   only trade the listed series, a Polymarket US bot cannot sell early, and the
+   server setup in this repository runs only the one-market bot, not a program
+   of my own.
 3. Tell me the command that creates the bot's signing key. I will run it myself
    and give you only the public address it prints. Never run it yourself, never
    open .env, and never ask me for the private key.
