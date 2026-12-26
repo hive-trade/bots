@@ -106,10 +106,15 @@ test('Kalshi v2 never places a local order or reports a fill', async t => {
   await execute({ ...h, request: async () => { requests++; return { id: 9, venue: 'kalshi', accepted: true, captainFill: { filled: true } }; }, submitOrder: () => assert.fail('no local Kalshi order') });
   assert.equal(requests, 1);
 });
-test('Kalshi accepted without a fill remains unresolved', async t => {
-  const h = harness(t, kalshi);
-  await assert.rejects(execute({ ...h, request: async () => ({ id: 9, venue: 'kalshi', accepted: true }) }), /unconfirmed/);
-  await assert.rejects(execute({ ...h, request: () => assert.fail('no retry') }), /Unresolved/);
+// HiveTrade never reports a fill here for an owner whose account is in a vault,
+// and it keeps buying for a minute itself, so a missing fill is not an error.
+test('Kalshi accepted without a fill: the Call was made, is never claimed as filled and is never sent twice', async t => {
+  for (const captainFill of [undefined, null, { filled: false }]) {
+    const h = harness(t, kalshi);
+    assert.deepEqual(await execute({ ...h, request: async () => ({ id: 9, venue: 'kalshi', accepted: true, captainFill }) }), { marketId: 9, accepted: true });
+    await assert.rejects(execute({ ...h, request: () => assert.fail('no retry') }), /already attempted/);
+    await execute({ ...h, signal: { ...kalshi, kalshiTicker: 'KXBTC15M-OTHER' }, request: async () => ({ id: 10, venue: 'kalshi', accepted: true }) });
+  }
 });
 test('concurrent or crashed runner lock blocks a second process', async t => {
   const h = harness(t); mkdirSync(join(h.cfg.stateDir, 'runner.lock'));

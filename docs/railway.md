@@ -21,7 +21,11 @@ it does not prove trading profitability or live execution.
 - A **new empty service** in your chosen Railway project and environment. Create
   it in Railway's dashboard, then copy all three UUIDs from its settings/URLs.
   Do not use the HiveTrade API service or any existing bot service.
-- Your own strategy in `strategy.mjs` and an open supported market. A preview
+- **The one-market bot.** The helper uploads `bot.mjs`, `strategy.mjs` and `lib/`, and
+  runs `npm start`. It does not run a program of your own that uses `lib/calls.mjs`:
+  run that on a computer or server you manage, one copy at a time, and keep its
+  `STATE_DIR` folder.
+- Your own rule in `strategy.mjs` and an open supported market. A preview
   needs no bot key and no Hive ID. Read the main README for local setup.
 
 ## Configure and review

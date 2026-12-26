@@ -9,6 +9,10 @@ Read [AGENTS.md](../../AGENTS.md), [README.md](../../README.md), and
 [the deployment guide](../../docs/railway.md) from this repository/ref.
 Use the existing setup skill for the user's strategy and local bot configuration.
 
+This hosts the one-market bot only (`bot.mjs` with the user's `strategy.mjs`). If the
+user connected their own program to `lib/calls.mjs`, stop and say so: deploying would
+run the example, not their strategy.
+
 1. Identify the user's Railway project, environment and new empty service UUIDs,
    venue, Hive ID, exact open market (for a Kalshi bot that keeps running, its
    `KALSHI_SERIES` instead of a ticker) and desired interval. Reuse choices already

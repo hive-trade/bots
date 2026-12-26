@@ -35,7 +35,18 @@ on when it passes. If a check fails, explain what is missing in plain words.
 
 ## 1. Ask first
 
-Ask, reusing anything already said:
+**The first question: "Do you already have your own strategy or code?"**
+- **Yes:** ask where it is. Skip question 3 below and never ask for one market: their
+  code can trade many. Step 3 connects it to HiveTrade.
+- **No:** ask every question below.
+
+Before building anything, say plainly when what they want is not possible:
+- **A different stake per Call.** Each Call stakes the Hive's Amount per Call. Several
+  sizes need one bot Hive, with its own folder and signing key, per size.
+- **A Kalshi market outside the series** listed at app.hivetrade.com/docs/run-a-bot/kalshi.
+- **Closing a Call from the bot on Polymarket US.** It works on Polymarket and Kalshi.
+
+Then ask, reusing anything already said:
 1. Venue: **Kalshi** (shorter: HiveTrade executes with the user's connected Kalshi
    key; only markets in the series listed at app.hivetrade.com/docs/run-a-bot/kalshi,
    set as `KALSHI_TICKER` or, for fast series like `KXBTC15M`, `KALSHI_SERIES`), **Polymarket**
@@ -44,13 +55,15 @@ Ask, reusing anything already said:
    exchange: HiveTrade places the order in the user's own Polymarket US account,
    which the user connects in HiveTrade Settings with a key they create there).
 2. Bot name (3 to 40 characters), a description (30 to 500 characters), and a category.
+   The description and the category are for people who find the Hive: they do not
+   change what the bot trades.
 3. The user's own rule in their words, and the exact market (a link is fine).
    For Polymarket or Polymarket US, run `find_market` (or `npm run find-market -- <link>`): an
    event link can hold many markets; show the list and let the user pick. Tell
    them the market's end date as a fact. Never suggest, rank or choose a market.
 4. Two amounts, both set on the Hive (at Create, editable in Hive HQ), never in
    `.env`:
-   - **Amount per Call**, in USD (1 to 100): what each Call stakes.
+   - **Amount per Call**, in USD (1 or more): what each Call stakes.
    - **Total budget**, in USD: what the bot starts with. Open stakes and losses
      reduce what is left; wins can grow it above the amount set.
    A Call carries no amount: the bot sends the market, the side and a price cap.
@@ -61,8 +74,8 @@ Ask, reusing anything already said:
    (dev.hivetrade.com). Say plainly that dev also trades real money on Polymarket,
    Polymarket US and Kalshi.
 
-**Check:** you can restate venue, name, idea, market, Amount per Call, Total
-budget and host in one sentence and the user agrees.
+**Check:** you can restate venue, name, the rule and market (or the code you will
+connect), Amount per Call, Total budget and host in one sentence and the user agrees.
 
 ## 2. Get the kit and create the signing identity
 
@@ -78,9 +91,20 @@ user to keep a private backup of `.env`.
 **Check:** `get_setup_status` shows `envFile: true`, `envFilePrivate: true`, and a
 `signingAddress` equal to the address the user gave you.
 
-## 3. Implement the strategy
+## 3. Implement the strategy, or connect the user's code
 
-Run `list_strategies` (or read `strategy-playbook.md`). Put the user's rule in
+**They already have code.** Connect it to `lib/calls.mjs` and leave what it decides
+unchanged. JavaScript: import `createBot`, then use `readMarket`, `sendCall`,
+`closeCall` and `openCalls`; `examples/many-markets/bot.mjs` is a loop over many
+markets. Python or another language: run
+`npm run --silent call -- send <market> <yes|no> <maxPrice>` (and `close`, `open`)
+and read the one line of JSON. The answers are in the
+[README](../../README.md#already-have-a-strategy-send-calls-from-your-own-code).
+Their code goes on after `skipped`, and stops when `sendCall` throws `Unresolved`.
+With live trading on these commands place real orders, so add `--dry-run` to any you
+run yourself. Test that their decisions reach `sendCall` unchanged, then go to step 4.
+
+**They gave you a rule.** Run `list_strategies` (or read `strategy-playbook.md`). Put the user's rule in
 `strategy.mjs`: return `null` or `{ skip: true, reasons }` to skip, or
 `{ side: "yes" | "no", maxPrice, reasons }` to trade. `maxPrice` is inclusive: for
 a rule that says "below 20 cents", implement exactly what the user said and tell
@@ -99,11 +123,13 @@ and `npm test` pass.
 
 ## 4. Dry run
 
-`dry_run` (or `npm run dry-run`). Live trading is forced off and the run gets no
+`dry_run` (or `npm run dry-run`; for the user's own program,
+`npm run dry-run -- <file>`). Live trading is forced off and the run gets no
 key; nothing is submitted. A dry run needs no Hive ID, so it works before
 registration (step 5).
 
-**Check:** the output shows `TRACE` lines (the market, its asks, then the rule's
+**Check:** for the user's own program, the output shows `DRY RUN` with the market, side
+and price cap of each Call it would send. For `strategy.mjs`, it shows `TRACE` lines (the market, its asks, then the rule's
 reasons) followed by `DRY RUN` with the market, side and price cap (the amount
 reads "the Amount per Call set on your Hive"), or `SKIP: your rule did not select a trade.` Explain what it means and what a dry run does not prove.
 
@@ -178,7 +204,7 @@ key.
 
 ## 9. Live trading: only on the user's explicit decision
 
-Summarize the exact market, side, price cap, the Hive's Amount per Call and Total
+Summarize the exact market (or how their code picks its markets), side, price cap, the Hive's Amount per Call and Total
 budget, the venue account and what remains unverified. Live trading starts only when the user decides and sets
 `BOT_LIVE_TRADING_ENABLED=true` themselves (on a host, they also set
 `BOT_PRIVATE_KEY` in its secret settings themselves). Do not do it for them, and
@@ -187,6 +213,6 @@ together; see [recovery](../../docs/recovery.md) for anything uncertain.
 
 ## What the kit cannot do
 
-It cannot close a Call and does not support position disclosure. Read
-[Compatibility](../../README.md#compatibility) before you add either. Member account
+It cannot choose the stake of a Call, close a Call on Polymarket US, or sign a
+position disclosure ([Compatibility](../../README.md#compatibility)). Member account
 and vault keys never belong in the runner or its setup conversation.

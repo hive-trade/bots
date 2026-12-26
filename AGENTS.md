@@ -1,9 +1,8 @@
 # Agent setup instructions
 
 Read README.md (with its Compatibility section), docs/protocol.md and
-docs/recovery.md. The runner does not close Calls: the API refuses its unused
-requestExit helper. The signing helper does not support position disclosure. The
-API has both features; this starter does not.
+docs/recovery.md. The signing helper does not support the API's optional position
+disclosure.
 
 This is a public example repository. Build the user's strategy; do not fetch, reproduce, or imply access
 to HiveTrade's private production strategies, parameters or internal telemetry.
@@ -17,9 +16,22 @@ https://api-dev.hivetrade.com. Dev still trades real money on Polymarket,
 Polymarket US and Kalshi; say so plainly, never call it test funds. Never mix
 environments.
 
-Ask for venue, Hive name, exact market (a polymarket.com link is fine:
-`npm run find-market -- <link>` gives the market slug; an event link lists its
-markets for the person to pick), category, strategy in plain language, the
+**Ask first whether the person already has a strategy or code.**
+- They do: ask where it is, and connect it to `sendCall` and `closeCall` in
+  lib/calls.mjs (examples/many-markets/bot.mjs; `npm run call` for Python and other
+  languages). It may trade many markets, so do not ask for one market or for a rule.
+  Leave what their code decides unchanged.
+- They do not: ask for their rule in plain language and the exact market (a
+  polymarket.com link is fine: `npm run find-market -- <link>` gives the market slug;
+  an event link lists its markets for the person to pick).
+
+Before building, say plainly when the strategy needs something HiveTrade does not
+do: a different stake per Call (each Call stakes the Hive's Amount per Call; several
+sizes need one bot Hive, with its own folder and key, per size), a Kalshi market
+outside the listed series, a bot's Close on Polymarket US, or hosting for a program
+of their own (the Railway helper runs only the one-market bot).
+
+Then ask for venue, Hive name, category, the
 Amount per Call (what each Call stakes) and the Total budget, and local/hosted
 preference. A Call carries no amount: the bot sends the market, the side and a
 price cap, and each Call stakes the Amount per Call set on the Hive, within its
@@ -66,11 +78,14 @@ support, automatic withdrawals, redemption, profitability or daily platform caps
    sign in to Polymarket as the bot, or import the bot's key into a wallet app.
    Never set `POLYMARKET_LEGACY_SELF_MANAGED` or run `npm run bind-wallet`: the API
    refuses that older flow. Never request a private key in chat.
-3. Implement the user's rule in strategy.mjs. Keep execution separate from the
-   strategy. No copying built-in HiveTrade strategies or private code. Replace
+3. Implement the user's rule in strategy.mjs, or call lib/calls.mjs from the code
+   they already have. Keep execution separate from the strategy. No copying built-in HiveTrade strategies or private code. Replace
    test/example-strategy.test.mjs with tests for the user's rule; the other test
    files test the kit and must not be edited to fit a rule.
-4. Keep live trading false. Run npm run check, npm test and a dry run. Explain the
+4. Keep live trading false. Run npm run check, npm test and a dry run
+   (`npm run dry-run -- <file>` for the user's own program). With live trading on,
+   `npm run call` sends real Calls: add `--dry-run` to any call you run yourself.
+   Explain the
    actual signal (market, side, price limit; no amount), that each Call stakes
    the Hive's Amount per Call, and what remains unverified.
 5. The user decides whether to enable real orders. Follow your agent's own rules

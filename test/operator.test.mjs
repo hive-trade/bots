@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { privateKeyToAccount } from 'viem/accounts';
 import { recoverMessageAddress } from 'viem';
-import { signalMessage, exitMessage, configMessage, isLimitPrice, readBotConfig, requestExit, PM_OP_EXECUTION, KIT_CAPABILITIES } from '../lib/protocol.mjs';
+import { signalMessage, configMessage, isLimitPrice, readBotConfig, PM_OP_EXECUTION, KIT_CAPABILITIES } from '../lib/protocol.mjs';
 import { operatorLimitPrice } from '../lib/polymarket.mjs';
 import { config } from '../lib/config.mjs';
 import { execute } from '../lib/run.mjs';
@@ -33,10 +33,7 @@ test('fixed pm-op-v1 signal vector (same bytes as HiveTrade\'s developer guide)'
   assert.match(signalMessage({ ...op, stakeUsd: 1 }), /\nsignal:100\nstake:1\nlimitPrice:0\.53\n/);
 });
 
-test('fixed pm-op-v1 exit vector and config message', () => {
-  assert.equal(exitMessage({ hiveId: 4300, conditionId: '0xABC123', side: 'yes', nonce: 'pmop-exit-1', issuedAt: 1700000000000 }), [
-    'HiveTrade bot exit pm-op-v1', 'hive:4300', 'venue:polymarket', 'condition:0xabc123', 'side:yes',
-    'execution:hivetrade-operator-v1', 'nonce:pmop-exit-1', 'issuedAt:1700000000000'].join('\n'));
+test('fixed config message', () => {
   assert.equal(configMessage(42), 'hivetrade:bot-config:42');
   assert.equal(configMessage(42, ['pm-op-v1']), 'hivetrade:bot-config:42:capabilities:pm-op-v1');
   assert.deepEqual(KIT_CAPABILITIES, ['pm-op-v1']);
@@ -63,15 +60,6 @@ test('the mode check declares pm-op-v1 inside the signed bytes', async () => {
   assert.equal(seen.headers['x-bot-capabilities'], 'pm-op-v1');
   const message = configMessage(Number(seen.headers['x-bot-issued-at']), ['pm-op-v1']);
   assert.equal(await recoverMessageAddress({ message, signature: seen.headers['x-bot-signature'] }), account.address);
-});
-
-test('an exit request is signed and carries no order', async () => {
-  let sent;
-  await requestExit({ account, api: 'https://api.hivetrade.com', hiveId: 7, conditionId: '0xab', side: 'no', nonce: 'n',
-    request: async (url, body) => { sent = { url, body }; return { ok: true }; } });
-  assert.equal(sent.url, 'https://api.hivetrade.com/api/bot/exit');
-  assert.deepEqual(Object.keys(sent.body).sort(), ['request', 'signature']);
-  assert.equal(await recoverMessageAddress({ message: exitMessage(sent.body.request), signature: sent.body.signature }), account.address);
 });
 
 test('the legacy flag is opt-in and validated', () => {

@@ -182,8 +182,9 @@ test('prepare_registration builds the pre-filled link for the local signer and v
   assert.equal(new URL(json(await callTool('prepare_registration', { name: 'Dev bot', venue: 'polymarket', environment: 'dev' }, { dir, deps })).url).origin, 'https://dev.hivetrade.com');
   writeFileSync(join(dir, '.env'), readFileSync(join(dir, '.env'), 'utf8').replace('BOT_API_URL=https://api.hivetrade.com', 'BOT_API_URL=https://api-dev.hivetrade.com'));
   assert.equal(new URL(json(await callTool('prepare_registration', { name: 'Dev bot', venue: 'kalshi' }, { dir, deps })).url).origin, 'https://dev.hivetrade.com', 'follows BOT_API_URL');
+  assert.equal(new URL(json(await callTool('prepare_registration', { name: 'Big bot', venue: 'kalshi', amountPerCallUsd: 2500 }, { dir, deps })).url).searchParams.get('maxStake'), '2500', 'HiveTrade has no $100 limit');
   for (const bad of [{ name: 'ab', venue: 'kalshi' }, { name: 'x'.repeat(41), venue: 'kalshi' }, { name: 'Bot', bio: 'x'.repeat(501), venue: 'kalshi' },
-    { name: 'Bot', venue: 'hyperliquid' }, { name: 'Bot', venue: 'kalshi', amountPerCallUsd: 0 }, { name: 'Bot', venue: 'kalshi', amountPerCallUsd: 101 },
+    { name: 'Bot', venue: 'hyperliquid' }, { name: 'Bot', venue: 'kalshi', amountPerCallUsd: 0 }, { name: 'Bot', venue: 'kalshi', amountPerCallUsd: 0.5 },
     { name: 'Bot', venue: 'kalshi', category: 'Stocks' }, { name: 'Bot', venue: 'kalshi', environment: 'staging' }]) {
     assert.ok((await callTool('prepare_registration', bad, { dir, deps })).isError, JSON.stringify(bad));
   }

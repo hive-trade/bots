@@ -106,7 +106,7 @@ export function setupStatus({ dir, deps }) {
     : !env ? `The person creates the signing key: they run \`${SETUP_COMMAND}\` in their own terminal in this folder and give you the public address. Do not run it yourself.`
     : !status.signingAddress ? 'The signing key in .env is missing or malformed. The person restores .env from their backup; never paste a key in chat, and never open .env.'
     : !status.hiveId ? 'Create the Hive: prepare_registration, then check_registration once the person pressed Create.'
-    : !status.market ? 'Choose the exact market (KALSHI_TICKER or MARKET_SLUG) and implement the strategy, then dry_run.'
+    : !status.market ? 'The person has their own code: connect it to lib/calls.mjs and preview it with npm run dry-run -- <file>. Otherwise choose the exact market (KALSHI_TICKER or MARKET_SLUG), implement the strategy, then dry_run.'
     : env.VENUE === 'polymarket' && !legacyPolymarket(env) ? `Run the tests and dry_run. ${POLYMARKET_OWNER_STEP} Live trading stays off until the person decides otherwise.`
     : env.VENUE === 'polymarket_us' ? `Run the tests and dry_run. ${POLYMARKET_US_OWNER_STEP} Live trading stays off until the person decides otherwise.`
     : 'Run the tests and dry_run. Live trading stays off until the person decides otherwise.';
@@ -168,7 +168,7 @@ export function prepareRegistration({ dir, deps }, args = {}) {
   // still named maxStake in the link; the person can change it on the form.
   if (args.amountPerCallUsd !== undefined) {
     const amount = Number(args.amountPerCallUsd);
-    if (!Number.isFinite(amount) || amount < 1 || amount > 100) throw new Error('amountPerCallUsd must be between 1 and 100');
+    if (!Number.isFinite(amount) || amount < 1) throw new Error('amountPerCallUsd must be 1 or more');
     params.set('maxStake', String(amount));
   }
   params.set('from', 'agent');
@@ -296,7 +296,8 @@ export async function botStatus({ dir, deps, fetch = globalThis.fetch, now = Dat
 
 export function listStrategies() {
   return [
-    'Your strategy lives in strategy.mjs. It receives a market with question, yesAsk and noAsk (0 to 1) and returns null or { skip: true, reasons } to skip, or { side: "yes" | "no", maxPrice, reasons } to trade. maxPrice is inclusive. reasons (optional) is a list of short text lines the dry run prints as TRACE lines.',
+    'The person already has a strategy or code: connect it to sendCall and closeCall in lib/calls.mjs and leave what it decides unchanged. It can trade many markets (examples/many-markets/bot.mjs is a loop to start from; npm run --silent call -- send|close|open is the same for Python and other languages). Each Call stakes the Hive\'s Amount per Call; the code cannot choose a stake.',
+    'A rule for one market lives in strategy.mjs. It receives a market with question, yesAsk and noAsk (0 to 1) and returns null or { skip: true, reasons } to skip, or { side: "yes" | "no", maxPrice, reasons } to trade. maxPrice is inclusive. reasons (optional) is a list of short text lines the dry run prints as TRACE lines.',
     'The example rule\'s tests are in test/example-strategy.test.mjs: replace that file with tests for the new rule. The other test files test the kit and never load strategy.mjs.',
     'The included rule is an educational price limit (EXAMPLE_SIDE + EXAMPLE_MAX_PRICE). It has no predictive edge.',
     'Read strategy-playbook.md for generic ideas (price limit, your own probability estimate versus the ask, observation-only) and what to decide first: exact market, resolution source, data freshness, price limit, budget, failure behavior.',
@@ -366,7 +367,7 @@ export const TOOLS = [
   { name: 'prepare_registration', description: 'Build a pre-filled "Create a bot Hive" link for this bot\'s signing address. The person opens it, checks the address, signs the form\'s message with the bot\'s key in their own terminal and presses Create. Submits nothing and signs nothing.',
     inputSchema: object({ name: { type: 'string', description: '3 to 40 characters' }, bio: { type: 'string', description: 'Up to 500 characters' },
       category: { type: 'string', enum: CATEGORIES }, venue: { type: 'string', enum: VENUES },
-      amountPerCallUsd: { type: 'number', minimum: 1, maximum: 100, description: 'Amount per Call in USD: what each Call stakes. The person sets the Total budget on the form.' },
+      amountPerCallUsd: { type: 'number', minimum: 1, description: 'Amount per Call in USD: what each Call stakes. The person sets the Total budget on the form.' },
       environment: environmentProp }, ['name', 'venue']),
     run: (ctx, args) => prepareRegistration(ctx, args) },
   { name: 'check_registration', description: 'Ask HiveTrade, with a request signed by the bot\'s key, whether the Hive was created. On success writes BOT_HIVE_ID (and BOT_API_URL, VENUE) to .env.', inputSchema: object({ environment: environmentProp }),
@@ -380,7 +381,7 @@ export const TOOLS = [
       venue: { type: 'string', enum: ['polymarket', 'polymarket_us'], description: 'Exchange for a bare slug. Defaults to VENUE in .env; a polymarket.us link is always Polymarket US.' } }, ['link']),
     annotations: readOnly, run: (ctx, args) => findMarket(args.link, { venue: args.venue ?? (ctx.dir ? readPublicSettings(ctx.dir)?.VENUE : undefined),
       ...(ctx.request ? { request: ctx.request } : {}) }) },
-  { name: 'list_strategies', description: 'Where the strategy goes and the generic example ideas in this kit.', inputSchema: object(),
+  { name: 'list_strategies', description: 'Where the strategy goes, how to connect code the person already has, and the generic example ideas in this kit.', inputSchema: object(),
     annotations: readOnly, run: () => listStrategies() },
   { name: 'get_deploy_guide', description: 'How to host the bot (scheduled previews on Railway) and who handles the key on a server.', inputSchema: object(),
     annotations: readOnly, run: () => deployGuide() },

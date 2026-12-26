@@ -3,6 +3,10 @@
 This repository contains generic teaching examples, not HiveTrade production
 strategies, tuned thresholds, private data, or performance claims.
 
+Does the user already have a strategy or code? Connect it as it is: see
+[Send Calls from your own code](README.md#already-have-a-strategy-send-calls-from-your-own-code).
+The rest of this page is for writing a rule from scratch.
+
 Start by asking the user what they want to test. A market price is not proof of
 an edge. These ideas demonstrate software interfaces only:
 
