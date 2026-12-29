@@ -16,6 +16,24 @@ https://api-dev.hivetrade.com. Dev still trades real money on Polymarket,
 Polymarket US and Kalshi; say so plainly, never call it test funds. Never mix
 environments.
 
+Your AI agent works on your computer to help build your own bot. You run it
+on your computer or a server you choose. HiveTrade receives the Calls your
+bot signs; it does not run your bot, hold its signing key or choose its trades.
+You choose the strategy, and your bot follows it.
+
+**One market is a specific listing, not a whole game.** A game's winner,
+spread and total are separate markets, so the same Hive can have a Call open
+on each. Check the market's identifier: a Kalshi ticker, a Polymarket US
+market slug, or a Polymarket condition ID. On Kalshi or Polymarket US,
+“Lions to win” and “Giants to win” can both have open Calls if they have
+different market identifiers. On Polymarket, if the two teams are outcomes
+of one market, the other team is the other side of that same market: a
+second Call is refused while the first is still open.
+
+Separate markets still need available account cash and room in the Captain's
+Total budget, and must be supported by the account's connection. For
+Polymarket, see [markets a vault cannot buy yet](https://app.hivetrade.com/docs/run-a-bot/gotchas#a-market-your-vault-cannot-buy-yet).
+
 **Ask first whether the person already has a strategy or code.**
 - They do: ask where it is, and connect it to `sendCall` and `closeCall` in
   lib/calls.mjs (examples/many-markets/bot.mjs; `npm run call` for Python and other
