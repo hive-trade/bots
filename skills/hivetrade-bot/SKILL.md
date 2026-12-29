@@ -11,6 +11,24 @@ kit holds public integration code and educational examples only; the strategy is
 the user's own. HiveTrade is signal-sharing software: trades execute in each
 person's own Polymarket, Polymarket US or Kalshi account.
 
+Your AI agent works on your computer to help build your own bot. You run it
+on your computer or a server you choose. HiveTrade receives the Calls your
+bot signs; it does not run your bot, hold its signing key or choose its trades.
+You choose the strategy, and your bot follows it.
+
+**One market is a specific listing, not a whole game.** A game's winner,
+spread and total are separate markets, so the same Hive can have a Call open
+on each. Check the market's identifier: a Kalshi ticker, a Polymarket US
+market slug, or a Polymarket condition ID. On Kalshi or Polymarket US,
+“Lions to win” and “Giants to win” can both have open Calls if they have
+different market identifiers. On Polymarket, if the two teams are outcomes
+of one market, the other team is the other side of that same market: a
+second Call is refused while the first is still open.
+
+Separate markets still need available account cash and room in the Captain's
+Total budget, and must be supported by the account's connection. For
+Polymarket, see [markets a vault cannot buy yet](https://app.hivetrade.com/docs/run-a-bot/gotchas#a-market-your-vault-cannot-buy-yet).
+
 **Tools.** When the `hivetrade-bot` MCP server is connected, use its tools
 (`get_setup_status`, `get_signing_key_command`, `update_settings`,
 `prepare_registration`, `check_registration`, `set_hive_id`, `get_bot_status`,
